@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 from work_orders.models import WorkOrder
+from taxonomy.models import TaxonomyCode
 
 
 class WorkOrderTask(models.Model):
@@ -531,3 +532,141 @@ class WorkOrderTaskAssignmentHistory(models.Model):
 
     def __str__(self):
         return f"{self.task} - {self.previous_assignee} -> {self.new_assignee}"
+
+class WorkOrderTaskExecutionReport(models.Model):
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    task = models.ForeignKey(
+        WorkOrderTask,
+        on_delete=models.PROTECT,
+        related_name="execution_reports",
+    )
+
+    report_number = models.CharField(
+        max_length=50,
+        unique=True,
+    )
+
+    reported_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="submitted_task_execution_reports",
+    )
+
+    work_performed = models.TextField()
+
+    findings = models.TextField(
+        blank=True,
+        default="",
+    )
+
+    failure_mode = models.ForeignKey(
+        TaxonomyCode,
+        on_delete=models.PROTECT,
+        related_name="execution_failure_modes",
+        null=True,
+        blank=True,
+        limit_choices_to={
+            "taxonomy_type": TaxonomyCode.TaxonomyType.FAILURE_MODE,
+        },
+    )
+
+    failure_mechanism = models.ForeignKey(
+        TaxonomyCode,
+        on_delete=models.PROTECT,
+        related_name="execution_failure_mechanisms",
+        null=True,
+        blank=True,
+        limit_choices_to={
+            "taxonomy_type": TaxonomyCode.TaxonomyType.FAILURE_MECHANISM,
+        },
+    )
+
+    failure_cause = models.ForeignKey(
+        TaxonomyCode,
+        on_delete=models.PROTECT,
+        related_name="execution_failure_causes",
+        null=True,
+        blank=True,
+        limit_choices_to={
+            "taxonomy_type": TaxonomyCode.TaxonomyType.FAILURE_CAUSE,
+        },
+    )
+
+    failure_effect = models.ForeignKey(
+        TaxonomyCode,
+        on_delete=models.PROTECT,
+        related_name="execution_failure_effects",
+        null=True,
+        blank=True,
+        limit_choices_to={
+            "taxonomy_type": TaxonomyCode.TaxonomyType.FAILURE_EFFECT,
+        },
+    )
+
+    maintenance_action = models.ForeignKey(
+        TaxonomyCode,
+        on_delete=models.PROTECT,
+        related_name="execution_maintenance_actions",
+        null=True,
+        blank=True,
+        limit_choices_to={
+            "taxonomy_type": TaxonomyCode.TaxonomyType.FAILURE_ACTION,
+        },
+    )
+
+    equipment_condition_after = models.CharField(
+        max_length=30,
+        blank=True,
+        default="",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        db_table = "work_order_task_execution_reports"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(
+                fields=["task", "created_at"],
+                name="ix_exec_report_task_created",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        taxonomy_fields = {
+            "failure_mode": TaxonomyCode.TaxonomyType.FAILURE_MODE,
+            "failure_mechanism": TaxonomyCode.TaxonomyType.FAILURE_MECHANISM,
+            "failure_cause": TaxonomyCode.TaxonomyType.FAILURE_CAUSE,
+            "failure_effect": TaxonomyCode.TaxonomyType.FAILURE_EFFECT,
+            "maintenance_action": TaxonomyCode.TaxonomyType.FAILURE_ACTION,
+        }
+
+        for field_name, expected_type in taxonomy_fields.items():
+            taxonomy_code = getattr(self, field_name)
+
+            if taxonomy_code and taxonomy_code.taxonomy_type != expected_type:
+                errors[field_name] = (
+                    "نوع کد طبقه‌بندی انتخاب‌شده با این فیلد مطابقت ندارد."
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.report_number

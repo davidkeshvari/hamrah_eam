@@ -133,7 +133,17 @@ def change_task_status(
         if task.assigned_to is None:
             task.assigned_to = actor
 
-        if old_status == WorkOrderTask.Status.PAUSED:
+        if old_status == WorkOrderTask.Status.NOT_STARTED:
+            new_segment = WorkOrderTaskTimeSegment(
+                task=task,
+                segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+                started_at=now,
+                started_by=actor,
+            )
+            new_segment.full_clean()
+            new_segment.save()
+
+        elif old_status == WorkOrderTask.Status.PAUSED:
             open_segment = (
                 WorkOrderTaskTimeSegment.objects
                 .select_for_update()
@@ -147,7 +157,7 @@ def change_task_status(
                 != WorkOrderTaskTimeSegment.SegmentType.PAUSE
             ):
                 raise ValidationError(
-                    "بازه توقف باز برای شروع مجدد فعالیت یافت نشد."
+                    "بازه توقف باز برای شروع مجدد فعالیت پیدا نشد."
                 )
 
             open_segment.ended_at = now
@@ -155,16 +165,17 @@ def change_task_status(
             open_segment.full_clean()
             open_segment.save()
 
-        WorkOrderTaskTimeSegment.objects.create(
-            task=task,
-            segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
-            started_at=now,
-            started_by=actor,
-        )
-
+            new_segment = WorkOrderTaskTimeSegment(
+                task=task,
+                segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+                started_at=now,
+                started_by=actor,
+            )
+            new_segment.full_clean()
+            new_segment.save()
     elif new_status == WorkOrderTask.Status.PAUSED:
         if not pause_reason_code:
-            raise ValidationError("علت توقف الزامی است.")
+            raise ValidationError("برای توقف فعالیت، ثبت علت توقف الزامی است.")
 
         if pause_reason_code not in dict(
             WorkOrderTaskTimeSegment.PauseReason.choices
@@ -183,28 +194,26 @@ def change_task_status(
             or open_segment.segment_type
             != WorkOrderTaskTimeSegment.SegmentType.WORK
         ):
-            raise ValidationError(
-                "بازه کاری باز برای توقف فعالیت یافت نشد."
-            )
+            raise ValidationError("بازه کاری باز برای توقف فعالیت پیدا نشد.")
 
         open_segment.ended_at = now
         open_segment.ended_by = actor
         open_segment.full_clean()
         open_segment.save()
 
-        WorkOrderTaskTimeSegment.objects.create(
+        pause_segment = WorkOrderTaskTimeSegment(
             task=task,
             segment_type=WorkOrderTaskTimeSegment.SegmentType.PAUSE,
             started_at=now,
             started_by=actor,
             reason_code=pause_reason_code,
         )
+        pause_segment.full_clean()
+        pause_segment.save()
 
     elif new_status == WorkOrderTask.Status.COMPLETED:
         if task.actual_start is None:
-            raise ValidationError(
-                "فعالیت قبل از تکمیل باید شروع شده باشد."
-            )
+            raise ValidationError("فعالیت قبل از تکمیل باید شروع شده باشد.")
 
         open_segment = (
             WorkOrderTaskTimeSegment.objects
@@ -218,9 +227,7 @@ def change_task_status(
             or open_segment.segment_type
             != WorkOrderTaskTimeSegment.SegmentType.WORK
         ):
-            raise ValidationError(
-                "بازه کاری باز برای تکمیل فعالیت یافت نشد."
-            )
+            raise ValidationError("بازه کاری باز برای تکمیل فعالیت پیدا نشد.")
 
         open_segment.ended_at = now
         open_segment.ended_by = actor
@@ -249,9 +256,7 @@ def change_task_status(
             )
 
             if open_segment is None:
-                raise ValidationError(
-                    "بازه زمانی باز برای بستن فعالیت یافت نشد."
-                )
+                raise ValidationError("بازه زمانی باز برای بستن فعالیت پیدا نشد.")
 
             open_segment.ended_at = now
             open_segment.ended_by = actor
