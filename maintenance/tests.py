@@ -1154,7 +1154,61 @@ class WorkOrderTaskTests(TestCase):
                     reason_code="WAITING_FOR_SPARE_PART",
                 )
       
+       
+    def test_open_time_segments_are_included_in_duration_calculations(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+        from django.utils import timezone
+        from maintenance.models import WorkOrderTaskTimeSegment
 
+        now = timezone.now()
+        start = now - timedelta(hours=2)
+
+        work_task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=100,
+            title="تست محاسبه زمان کار باز",
+        )
+
+        pause_task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=101,
+            title="تست محاسبه زمان توقف باز",
+        )
+
+        WorkOrderTaskTimeSegment.objects.create(
+            task=work_task,
+            segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+            started_at=start,
+            started_by=self.user,
+        )
+
+        WorkOrderTaskTimeSegment.objects.create(
+            task=pause_task,
+            segment_type=WorkOrderTaskTimeSegment.SegmentType.PAUSE,
+            started_at=start,
+            started_by=self.user,
+            reason_code="WAITING_FOR_SPARE_PART",
+        )
+
+        with patch("django.utils.timezone.now", return_value=now):
+            self.assertEqual(
+                work_task.total_work_duration_seconds,
+                7200,
+            )
+            self.assertEqual(
+                work_task.total_elapsed_duration_seconds,
+                7200,
+            )
+            self.assertEqual(
+                pause_task.total_pause_duration_seconds,
+                7200,
+            )
+            self.assertEqual(
+                pause_task.total_elapsed_duration_seconds,
+                7200,
+            )
+ 
     def test_task_calculates_work_and_pause_durations(self):
         from datetime import timedelta
         from django.utils import timezone
