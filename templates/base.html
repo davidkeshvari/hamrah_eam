@@ -1,0 +1,129 @@
+
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}Hamrah EAM{% endblock %}</title>
+
+    <link rel="stylesheet" href="{% static 'css/eam.css' %}">
+
+    {% block extra_css %}{% endblock %}
+</head>
+
+<body>
+
+<div class="eam-app">
+
+    <!-- Mobile / Navigation Toggle -->
+    <input
+        type="checkbox"
+        id="eam-menu-toggle"
+        class="eam-menu-checkbox"
+        aria-label="نمایش یا مخفی کردن منوی اصلی"
+    >
+
+    <!-- Main Navigation -->
+    {% include "components/sidebar.html" %}
+
+    <!-- Navigation Overlay -->
+    <label
+        for="eam-menu-toggle"
+        class="eam-sidebar-overlay"
+        aria-label="بستن منوی اصلی"
+    ></label>
+
+    <!-- Main Workspace -->
+    <div class="eam-main">
+
+        <!-- Application Header -->
+        <header class="eam-navbar">
+
+            <div class="eam-navbar-start">
+
+                <label
+                    for="eam-menu-toggle"
+                    class="eam-menu-toggle"
+                    aria-label="باز کردن منوی اصلی"
+                    title="منوی اصلی"
+                >
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </label>
+
+                <div class="eam-navbar-brand">
+                    <span class="eam-navbar-brand-name">
+                        Hamrah EAM
+                    </span>
+                    <span class="eam-navbar-brand-module">
+                        Enterprise Asset Management
+                    </span>
+                </div>
+
+            </div>
+
+            <div class="eam-navbar-center">
+
+                <div class="eam-breadcrumb">
+                    {% block breadcrumb %}
+                        سیستم مدیریت دارایی‌های سازمانی
+                    {% endblock %}
+                </div>
+
+            </div>
+
+            <div class="eam-navbar-end">
+
+                {% if request.user.is_authenticated %}
+
+                    <div class="eam-user-area">
+
+                        <span class="eam-user-indicator"></span>
+
+                        <span class="eam-user-name">
+                            {{ request.user.username }}
+                        </span>
+
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        </header>
+
+        <!-- Workspace Content -->
+        <main class="eam-content" id="main-content">
+
+            <div class="eam-content-inner">
+
+                <!-- System Messages -->
+                {% include "components/messages.html" %}
+
+                <!-- Page Content -->
+                {% block content %}
+                {% endblock %}
+
+            </div>
+
+        </main>
+
+        <!-- Application Footer -->
+        <footer class="eam-footer">
+            <span>Hamrah EAM</span>
+            <span>Enterprise Asset Management System</span>
+        </footer>
+
+    </div>
+
+</div>
+
+{% block extra_js %}{% endblock %}
+
+</body>
+</html>

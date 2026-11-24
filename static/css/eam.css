@@ -1,0 +1,1848 @@
+
+/* =========================================================
+   Hamrah EAM
+   IFS Applications 10 Inspired Design System
+   Version: 2.0
+   Direction: RTL
+   ========================================================= */
+
+
+/* ---------------------------------------------------------
+   1. Design Tokens
+   --------------------------------------------------------- */
+
+:root {
+    --eam-primary: #176b87;
+    --eam-primary-dark: #10546d;
+    --eam-primary-light: #e8f3f7;
+
+    --eam-sidebar-bg: #263746;
+    --eam-sidebar-dark: #1e2d3a;
+    --eam-sidebar-text: #dce5ec;
+    --eam-sidebar-muted: #9eafbd;
+
+    --eam-page-bg: #f1f4f6;
+    --eam-surface: #ffffff;
+    --eam-surface-soft: #f7f9fa;
+
+    --eam-text: #263746;
+    --eam-text-muted: #667784;
+
+    --eam-border: #dce3e8;
+    --eam-border-light: #e9eef1;
+
+    --eam-success: #27834a;
+    --eam-success-bg: #e9f5ed;
+
+    --eam-warning: #a96b12;
+    --eam-warning-bg: #fff5df;
+
+    --eam-danger: #b63838;
+    --eam-danger-bg: #fcecec;
+
+    --eam-info: #176b87;
+    --eam-info-bg: #e8f3f7;
+
+    --eam-radius: 5px;
+    --eam-radius-lg: 8px;
+
+    --eam-sidebar-width: 260px;
+    --eam-navbar-height: 66px;
+
+    --eam-shadow:
+        0 2px 6px rgba(28, 45, 58, 0.06);
+
+    --eam-shadow-medium:
+        0 4px 14px rgba(28, 45, 58, 0.09);
+}
+
+
+/* ---------------------------------------------------------
+   2. Reset and Base
+   --------------------------------------------------------- */
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-height: 100%;
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.8;
+
+    background: var(--eam-page-bg);
+    color: var(--eam-text);
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+    font-family: inherit;
+    font-size: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+img {
+    max-width: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5 {
+    color: var(--eam-text);
+    line-height: 1.5;
+}
+
+p {
+    margin-top: 0;
+}
+
+::selection {
+    background: #cde8f1;
+    color: #173b4b;
+}
+
+
+/* ---------------------------------------------------------
+   3. Main Application Layout
+   --------------------------------------------------------- */
+
+.eam-app {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+
+    background: var(--eam-page-bg);
+}
+
+.eam-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+
+    min-width: 0;
+    min-height: 100vh;
+}
+
+.eam-content {
+    flex: 1;
+    min-width: 0;
+
+    padding: 25px 30px;
+}
+
+.eam-content-inner {
+    width: 100%;
+    max-width: 1600px;
+    margin: 0 auto;
+}
+
+
+/* ---------------------------------------------------------
+   4. Sidebar
+   --------------------------------------------------------- */
+
+.eam-sidebar {
+    display: flex;
+    flex-direction: column;
+
+    flex: 0 0 var(--eam-sidebar-width);
+    width: var(--eam-sidebar-width);
+    min-height: 100vh;
+
+    background: var(--eam-sidebar-bg);
+    color: #ffffff;
+
+    box-shadow: -2px 0 10px rgba(20, 35, 48, 0.08);
+
+    z-index: 100;
+}
+
+.eam-logo {
+    padding: 22px 20px 20px;
+
+    background: var(--eam-sidebar-dark);
+
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.eam-logo-title {
+    font-size: 22px;
+    font-weight: bold;
+    line-height: 1.6;
+
+    color: #ffffff;
+    letter-spacing: 0.2px;
+}
+
+.eam-logo-subtitle {
+    margin-top: 2px;
+
+    font-size: 10px;
+    line-height: 1.6;
+
+    color: #b8c7d2;
+}
+
+.eam-nav {
+    flex: 1;
+    padding: 14px 11px 25px;
+
+    overflow-y: auto;
+}
+
+.eam-nav-section {
+    margin: 22px 10px 8px;
+    padding-right: 9px;
+
+    font-size: 11px;
+    font-weight: bold;
+
+    color: var(--eam-sidebar-muted);
+    letter-spacing: 0.2px;
+}
+
+.eam-nav-section:first-child {
+    margin-top: 8px;
+}
+
+.eam-nav-item {
+    display: flex;
+    align-items: center;
+
+    min-height: 39px;
+    padding: 8px 13px;
+    margin-bottom: 3px;
+
+    border-radius: var(--eam-radius);
+
+    color: var(--eam-sidebar-text);
+    font-size: 12px;
+
+    transition:
+        background 0.18s ease,
+        color 0.18s ease,
+        border-color 0.18s ease;
+}
+
+.eam-nav-item:hover {
+    background: rgba(255, 255, 255, 0.09);
+    color: #ffffff;
+}
+
+.eam-nav-item.active {
+    background: var(--eam-primary);
+    color: #ffffff;
+    font-weight: bold;
+
+    box-shadow: inset -3px 0 0 #8ed0e3;
+}
+
+.eam-nav-item.is-disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+    user-select: none;
+}
+
+.eam-nav-item.is-disabled:hover {
+    background: transparent;
+    color: var(--eam-sidebar-text);
+}
+
+
+/* ---------------------------------------------------------
+   5. Mobile Menu Controls
+   --------------------------------------------------------- */
+
+.eam-menu-checkbox {
+    position: absolute;
+
+    width: 1px;
+    height: 1px;
+
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+}
+
+.eam-menu-toggle {
+    display: none;
+
+    width: 38px;
+    height: 38px;
+
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 5px;
+
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius);
+
+    background: #ffffff;
+    cursor: pointer;
+}
+
+.eam-menu-toggle span {
+    display: block;
+
+    width: 17px;
+    height: 2px;
+
+    background: var(--eam-text);
+    border-radius: 2px;
+}
+
+.eam-sidebar-overlay {
+    display: none;
+}
+
+
+/* ---------------------------------------------------------
+   6. Application Navbar
+   --------------------------------------------------------- */
+
+.eam-navbar {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    min-height: var(--eam-navbar-height);
+    padding: 0 25px;
+
+    background: var(--eam-surface);
+
+    border-bottom: 1px solid var(--eam-border);
+    box-shadow: var(--eam-shadow);
+
+    z-index: 50;
+}
+
+.eam-navbar-start,
+.eam-navbar-center,
+.eam-navbar-end {
+    display: flex;
+    align-items: center;
+}
+
+.eam-navbar-start {
+    gap: 13px;
+    flex-shrink: 0;
+}
+
+.eam-navbar-center {
+    flex: 1;
+    min-width: 0;
+}
+
+.eam-navbar-end {
+    justify-content: flex-end;
+    flex-shrink: 0;
+}
+
+.eam-navbar-brand {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.5;
+}
+
+.eam-navbar-brand-name {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--eam-text);
+}
+
+.eam-navbar-brand-module {
+    font-size: 10px;
+    color: var(--eam-text-muted);
+}
+
+.eam-breadcrumb {
+    overflow: hidden;
+
+    font-size: 12px;
+    font-weight: bold;
+
+    color: #526574;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eam-user-area {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 6px 12px;
+
+    background: var(--eam-surface-soft);
+    border: 1px solid var(--eam-border);
+    border-radius: 20px;
+
+    font-size: 11px;
+    color: var(--eam-text);
+}
+
+.eam-user-indicator {
+    display: inline-block;
+
+    width: 8px;
+    height: 8px;
+
+    border-radius: 50%;
+    background: var(--eam-success);
+}
+
+.eam-user-name {
+    font-weight: bold;
+}
+
+
+/* ---------------------------------------------------------
+   7. Application Footer
+   --------------------------------------------------------- */
+
+.eam-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    min-height: 38px;
+    padding: 7px 25px;
+
+    background: #ffffff;
+    border-top: 1px solid var(--eam-border);
+
+    color: var(--eam-text-muted);
+    font-size: 10px;
+}
+
+
+/* ---------------------------------------------------------
+   8. Page Header
+   --------------------------------------------------------- */
+
+.eam-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.eam-page-title {
+    margin: 0;
+
+    font-size: 22px;
+    font-weight: bold;
+
+    color: var(--eam-text);
+}
+
+.eam-page-subtitle {
+    margin-top: 4px;
+
+    font-size: 12px;
+    color: var(--eam-text-muted);
+}
+
+.eam-page-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+
+/* ---------------------------------------------------------
+   9. Cards and Panels
+   --------------------------------------------------------- */
+
+.eam-card {
+    margin-bottom: 18px;
+    padding: 20px;
+
+    background: var(--eam-surface);
+
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius-lg);
+
+    box-shadow: var(--eam-shadow);
+}
+
+.eam-card-title {
+    margin: 0 0 15px;
+
+    font-size: 15px;
+    font-weight: bold;
+
+    color: var(--eam-text);
+}
+
+.eam-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+    margin-bottom: 18px;
+}
+
+.eam-card-header h2 {
+    margin: 0;
+
+    font-size: 15px;
+    color: var(--eam-text);
+}
+
+.eam-card-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.eam-card-body {
+    min-width: 0;
+}
+
+
+/* ---------------------------------------------------------
+   10. Tables
+   --------------------------------------------------------- */
+
+.eam-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+
+    background: var(--eam-surface);
+
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius-lg);
+}
+
+.eam-table {
+    width: 100%;
+    min-width: 650px;
+
+    border-collapse: collapse;
+    border-spacing: 0;
+
+    background: #ffffff;
+}
+
+.eam-table th,
+.eam-table td {
+    padding: 10px 13px;
+
+    border-bottom: 1px solid var(--eam-border-light);
+
+    text-align: right;
+    vertical-align: middle;
+
+    white-space: normal;
+}
+
+.eam-table th {
+    background: #f2f5f7;
+
+    color: #455967;
+
+    font-size: 11px;
+    font-weight: bold;
+
+    white-space: nowrap;
+}
+
+.eam-table td {
+    color: #344957;
+    font-size: 12px;
+}
+
+.eam-table tbody tr {
+    transition: background 0.15s ease;
+}
+
+.eam-table tbody tr:hover {
+    background: #f5f9fb;
+}
+
+.eam-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.eam-table a {
+    color: var(--eam-primary);
+    font-weight: bold;
+}
+
+.eam-table a:hover {
+    color: var(--eam-primary-dark);
+    text-decoration: underline;
+}
+
+
+/* ---------------------------------------------------------
+   11. Buttons
+   --------------------------------------------------------- */
+
+.eam-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 35px;
+    padding: 7px 15px;
+
+    border: 1px solid var(--eam-primary);
+    border-radius: var(--eam-radius);
+
+    background: var(--eam-primary);
+    color: #ffffff;
+
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1.5;
+
+    transition:
+        background 0.15s ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.eam-button:hover {
+    background: var(--eam-primary-dark);
+    border-color: var(--eam-primary-dark);
+    color: #ffffff;
+}
+
+.eam-button:focus-visible {
+    outline: 3px solid rgba(23, 107, 135, 0.2);
+    outline-offset: 2px;
+}
+
+.eam-button-secondary {
+    background: #ffffff;
+    color: #405563;
+    border-color: #cbd5dc;
+}
+
+.eam-button-secondary:hover {
+    background: #f1f4f6;
+    color: var(--eam-text);
+    border-color: #aebdc7;
+}
+
+.eam-button-danger {
+    background: var(--eam-danger);
+    border-color: var(--eam-danger);
+    color: #ffffff;
+}
+
+.eam-button-danger:hover {
+    background: #962b2b;
+    border-color: #962b2b;
+}
+
+.eam-button-success {
+    background: var(--eam-success);
+    border-color: var(--eam-success);
+}
+
+.eam-button-success:hover {
+    background: #1e693b;
+    border-color: #1e693b;
+}
+
+.eam-button:disabled,
+.eam-button[disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+
+/* ---------------------------------------------------------
+   12. Status Labels
+   --------------------------------------------------------- */
+
+.eam-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 24px;
+    padding: 3px 9px;
+
+    border-radius: 20px;
+
+    background: #edf1f4;
+    color: #536471;
+
+    font-size: 10px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.eam-status-success {
+    background: var(--eam-success-bg);
+    color: var(--eam-success);
+}
+
+.eam-status-warning {
+    background: var(--eam-warning-bg);
+    color: var(--eam-warning);
+}
+
+.eam-status-danger {
+    background: var(--eam-danger-bg);
+    color: var(--eam-danger);
+}
+
+.eam-status-info {
+    background: var(--eam-info-bg);
+    color: var(--eam-info);
+}
+
+
+/* ---------------------------------------------------------
+   13. Forms
+   --------------------------------------------------------- */
+
+.eam-form-card {
+    max-width: 1000px;
+}
+
+.eam-form-field {
+    min-width: 0;
+    margin-bottom: 17px;
+}
+
+.eam-form-field label {
+    display: block;
+    margin-bottom: 6px;
+
+    color: #405563;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.eam-form-field input,
+.eam-form-field select,
+.eam-form-field textarea {
+    display: block;
+    width: 100%;
+    min-height: 37px;
+
+    padding: 8px 10px;
+
+    border: 1px solid #cbd5dc;
+    border-radius: var(--eam-radius);
+
+    background: #ffffff;
+    color: var(--eam-text);
+
+    font-size: 12px;
+
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.eam-form-field input:focus,
+.eam-form-field select:focus,
+.eam-form-field textarea:focus {
+    outline: none;
+
+    border-color: var(--eam-primary);
+
+    box-shadow: 0 0 0 3px rgba(23, 107, 135, 0.10);
+}
+
+.eam-form-field textarea {
+    min-height: 100px;
+    resize: vertical;
+}
+
+.eam-form-field input:disabled,
+.eam-form-field select:disabled,
+.eam-form-field textarea:disabled {
+    background: #f0f3f5;
+    color: #77858e;
+    cursor: not-allowed;
+}
+
+.eam-form-field ul.errorlist {
+    margin: 6px 0 0;
+    padding-right: 20px;
+
+    color: var(--eam-danger);
+    font-size: 11px;
+}
+
+.eam-form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.eam-form-actions form {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.eam-form-actions form label {
+    color: #405563;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.eam-form-actions form select,
+.eam-form-actions form textarea {
+    padding: 8px 10px;
+
+    border: 1px solid #cbd5dc;
+    border-radius: var(--eam-radius);
+
+    background: #ffffff;
+    color: var(--eam-text);
+}
+
+.eam-form-actions form textarea {
+    min-width: 320px;
+    min-height: 80px;
+}
+
+
+/* ---------------------------------------------------------
+   14. Form Errors
+   --------------------------------------------------------- */
+
+.eam-form-error {
+    margin-bottom: 18px;
+    padding: 12px 15px;
+
+    border: 1px solid #edc4c4;
+    border-radius: var(--eam-radius);
+
+    background: var(--eam-danger-bg);
+    color: var(--eam-danger);
+
+    font-size: 12px;
+}
+
+.errorlist {
+    color: var(--eam-danger);
+}
+
+
+/* ---------------------------------------------------------
+   15. Detail Pages
+   --------------------------------------------------------- */
+
+.eam-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 18px;
+}
+
+.eam-detail-label {
+    margin-bottom: 5px;
+
+    color: var(--eam-text-muted);
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.eam-detail-value {
+    color: var(--eam-text);
+    font-size: 13px;
+
+    overflow-wrap: anywhere;
+}
+
+.eam-detail-description {
+    margin-top: 20px;
+    padding-top: 17px;
+
+    border-top: 1px solid var(--eam-border-light);
+}
+
+
+/* ---------------------------------------------------------
+   16. Reports
+   --------------------------------------------------------- */
+
+.eam-report-block {
+    padding: 18px 0;
+
+    border-bottom: 1px solid var(--eam-border-light);
+}
+
+.eam-report-block:last-child {
+    border-bottom: none;
+}
+
+.eam-empty-state {
+    padding: 25px 20px;
+
+    text-align: center;
+
+    color: var(--eam-text-muted);
+
+    background: var(--eam-surface-soft);
+    border: 1px dashed #cbd5dc;
+    border-radius: var(--eam-radius-lg);
+
+    font-size: 12px;
+}
+
+
+/* ---------------------------------------------------------
+   17. Messages
+   --------------------------------------------------------- */
+
+.eam-messages {
+    margin-bottom: 18px;
+}
+
+.eam-message {
+    margin-bottom: 8px;
+    padding: 11px 15px;
+
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius);
+
+    background: #edf1f4;
+    color: #405563;
+
+    font-size: 12px;
+}
+
+.eam-message-success {
+    background: var(--eam-success-bg);
+    border-color: #c7e5d0;
+    color: var(--eam-success);
+}
+
+.eam-message-error {
+    background: var(--eam-danger-bg);
+    border-color: #edc4c4;
+    color: var(--eam-danger);
+}
+
+.eam-message-warning {
+    background: var(--eam-warning-bg);
+    border-color: #f0dfb5;
+    color: var(--eam-warning);
+}
+
+.eam-message-info {
+    background: var(--eam-info-bg);
+    border-color: #c9e1eb;
+    color: var(--eam-info);
+}
+
+
+/* ---------------------------------------------------------
+   18. General Utilities
+   --------------------------------------------------------- */
+
+.eam-text-muted {
+    color: var(--eam-text-muted);
+}
+
+.eam-text-success {
+    color: var(--eam-success);
+}
+
+.eam-text-danger {
+    color: var(--eam-danger);
+}
+
+.eam-text-warning {
+    color: var(--eam-warning);
+}
+
+.eam-text-left {
+    text-align: left;
+}
+
+.eam-text-center {
+    text-align: center;
+}
+
+.eam-mt-10 {
+    margin-top: 10px;
+}
+
+.eam-mt-20 {
+    margin-top: 20px;
+}
+
+.eam-mb-10 {
+    margin-bottom: 10px;
+}
+
+.eam-mb-20 {
+    margin-bottom: 20px;
+}
+
+.eam-flex {
+    display: flex;
+}
+
+.eam-flex-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.eam-flex-wrap {
+    flex-wrap: wrap;
+}
+
+.eam-gap-10 {
+    gap: 10px;
+}
+
+
+/* ---------------------------------------------------------
+   19. Responsive - Tablet
+   --------------------------------------------------------- */
+
+@media (max-width: 1000px) {
+
+    .eam-sidebar {
+        flex-basis: 230px;
+        width: 230px;
+    }
+
+    .eam-content {
+        padding: 20px;
+    }
+
+    .eam-navbar {
+        padding: 0 18px;
+    }
+
+    .eam-navbar-brand-module {
+        display: none;
+    }
+
+}
+
+
+/* ---------------------------------------------------------
+   20. Responsive - Mobile
+   --------------------------------------------------------- */
+
+@media (max-width: 760px) {
+
+    .eam-app {
+        display: block;
+    }
+
+    .eam-sidebar {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+
+        width: min(280px, 85vw);
+        min-height: 100vh;
+
+        transform: translateX(100%);
+        transition: transform 0.25s ease;
+
+        z-index: 200;
+    }
+
+    .eam-menu-toggle {
+        display: flex;
+        flex-shrink: 0;
+    }
+
+    .eam-menu-checkbox:checked ~ .eam-sidebar {
+        transform: translateX(0);
+    }
+
+    .eam-sidebar-overlay {
+        position: fixed;
+        inset: 0;
+
+        display: block;
+
+        background: rgba(15, 27, 37, 0.45);
+
+        opacity: 0;
+        visibility: hidden;
+
+        transition:
+            opacity 0.25s ease,
+            visibility 0.25s ease;
+
+        z-index: 150;
+    }
+
+    .eam-menu-checkbox:checked ~ .eam-sidebar-overlay {
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .eam-main {
+        width: 100%;
+        min-height: 100vh;
+    }
+
+    .eam-navbar {
+        min-height: 60px;
+        padding: 0 13px;
+        gap: 10px;
+    }
+
+    .eam-navbar-start {
+        gap: 9px;
+    }
+
+    .eam-navbar-brand-name {
+        font-size: 12px;
+    }
+
+    .eam-navbar-center {
+        display: none;
+    }
+
+    .eam-navbar-end {
+        margin-right: auto;
+    }
+
+    .eam-content {
+        padding: 16px 12px;
+    }
+
+    .eam-page-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .eam-page-title {
+        font-size: 19px;
+    }
+
+    .eam-page-actions {
+        width: 100%;
+    }
+
+    .eam-card {
+        padding: 14px;
+    }
+
+    .eam-card-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .eam-detail-grid {
+        grid-template-columns: 1fr;
+        gap: 13px;
+    }
+
+    .eam-form-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .eam-form-actions form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .eam-form-actions form select,
+    .eam-form-actions form textarea {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .eam-footer {
+        padding: 8px 12px;
+        font-size: 9px;
+    }
+
+}
+
+
+/* ---------------------------------------------------------
+   21. Small Mobile
+   --------------------------------------------------------- */
+
+@media (max-width: 420px) {
+
+    .eam-user-area {
+        padding: 5px 9px;
+        font-size: 10px;
+    }
+
+    .eam-navbar-brand-module {
+        display: none;
+    }
+
+    .eam-content {
+        padding: 12px 9px;
+    }
+
+    .eam-card {
+        padding: 12px;
+    }
+
+    .eam-button {
+        padding: 7px 11px;
+        font-size: 11px;
+    }
+
+    .eam-footer {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+}
+
+
+/* ---------------------------------------------------------
+   22. Accessibility
+   --------------------------------------------------------- */
+
+:focus-visible {
+    outline-color: var(--eam-primary);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+
+}
+
+/* =========================================================
+   Work Order List - IFS Inspired
+   ========================================================= */
+
+.eam-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.eam-summary-card {
+    padding: 14px 18px;
+    background: #ffffff;
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius-lg);
+    box-shadow: var(--eam-shadow);
+}
+
+.eam-summary-label {
+    color: var(--eam-text-muted);
+    font-size: 11px;
+    margin-bottom: 5px;
+}
+
+.eam-summary-value {
+    color: var(--eam-primary);
+    font-size: 23px;
+    font-weight: bold;
+    line-height: 1.5;
+}
+
+.eam-list-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    flex-wrap: wrap;
+
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+
+    border-bottom: 1px solid var(--eam-border-light);
+}
+
+.eam-list-toolbar-title {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--eam-text);
+}
+
+.eam-list-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.eam-search-box input {
+    width: 280px;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 7px 12px;
+
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius);
+
+    background: #ffffff;
+    color: var(--eam-text);
+    font-size: 12px;
+}
+
+.eam-search-box input:focus {
+    outline: none;
+    border-color: var(--eam-primary);
+    box-shadow: 0 0 0 3px rgba(23, 107, 135, 0.10);
+}
+
+.eam-button-small {
+    min-height: 29px;
+    padding: 4px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.eam-table-code {
+    font-weight: bold;
+    color: var(--eam-primary);
+    white-space: nowrap;
+}
+
+.eam-table-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+
+    margin-top: 14px;
+    padding-top: 12px;
+
+    border-top: 1px solid var(--eam-border-light);
+    font-size: 11px;
+    color: var(--eam-text);
+}
+
+.eam-empty-state-title {
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: var(--eam-text);
+}
+
+.eam-empty-state-description {
+    font-size: 11px;
+    color: var(--eam-text-muted);
+}
+
+.eam-table tr[hidden] {
+    display: none;
+}
+
+@media (max-width: 760px) {
+
+    .eam-list-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .eam-list-toolbar-actions,
+    .eam-search-box,
+    .eam-search-box input {
+        width: 100%;
+    }
+
+    .eam-table-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+}
+
+/* =========================================
+   Work Order Create Form
+========================================= */
+
+.eam-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.eam-card {
+    background: var(--eam-surface, #fff);
+    border: 1px solid var(--eam-border, #d9dee7);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.eam-card-header {
+    padding: 14px 20px;
+    background: var(--eam-surface-alt, #f4f6f9);
+    border-bottom: 1px solid var(--eam-border, #d9dee7);
+}
+
+.eam-card-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.eam-card-body {
+    padding: 22px;
+}
+
+.eam-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.eam-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+}
+
+.eam-form-group-full {
+    grid-column: 1 / -1;
+}
+
+.eam-form-group label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.eam-form-control {
+    width: 100%;
+    min-height: 39px;
+    padding: 8px 11px;
+    border: 1px solid var(--eam-border, #cbd2dc);
+    border-radius: 4px;
+    background: var(--eam-surface, #fff);
+    color: var(--eam-text, #263445);
+    font-family: inherit;
+    font-size: 13px;
+    box-sizing: border-box;
+}
+
+.eam-form-control:focus {
+    outline: none;
+    border-color: var(--eam-primary, #3975ad);
+    box-shadow: 0 0 0 2px rgba(57, 117, 173, 0.12);
+}
+
+.eam-form-group textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.eam-form-group small {
+    color: var(--eam-muted, #738092);
+    font-size: 11px;
+}
+
+.eam-form-group ul.errorlist {
+    margin: 0;
+    padding: 0 18px 0 0;
+    color: #b42318;
+    font-size: 12px;
+}
+
+.eam-form-actions {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 5px 0 20px;
+}
+
+.eam-form .required {
+    color: #c0392b;
+}
+
+@media (max-width: 760px) {
+    .eam-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .eam-form-group-full {
+        grid-column: auto;
+    }
+
+    .eam-card-body {
+        padding: 15px;
+    }
+
+    .eam-form-actions {
+        flex-wrap: wrap;
+    }
+}
+/* =========================================
+   EAM Timeline
+========================================= */
+
+.eam-timeline {
+    position: relative;
+    padding: 8px 8px 8px 0;
+}
+
+.eam-timeline-item {
+    display: flex;
+    gap: 14px;
+    position: relative;
+    padding-bottom: 26px;
+}
+
+.eam-timeline-item:last-child {
+    padding-bottom: 0;
+}
+
+.eam-timeline-marker {
+    width: 18px;
+    min-width: 18px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+}
+
+.eam-timeline-marker::after {
+    content: "";
+    position: absolute;
+    top: 15px;
+    bottom: -26px;
+    width: 2px;
+    background: var(--eam-border, #d8dee8);
+}
+
+.eam-timeline-item:last-child .eam-timeline-marker::after {
+    display: none;
+}
+
+.eam-timeline-marker span {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--eam-primary, #2878c7);
+    border: 3px solid var(--eam-surface, #fff);
+    box-shadow: 0 0 0 2px var(--eam-primary, #2878c7);
+    z-index: 1;
+    margin-top: 4px;
+}
+
+.eam-timeline-content {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid var(--eam-border, #e1e5eb);
+    border-radius: 8px;
+    padding: 13px 15px;
+    background: var(--eam-surface, #fff);
+}
+
+.eam-timeline-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.eam-timeline-heading strong {
+    font-size: 14px;
+    color: var(--eam-text, #263445);
+}
+
+.eam-timeline-date {
+    font-size: 12px;
+    color: var(--eam-muted, #788596);
+    direction: ltr;
+}
+
+.eam-timeline-transition {
+    font-size: 13px;
+    color: var(--eam-muted, #667085);
+    margin-bottom: 8px;
+}
+
+.eam-timeline-meta {
+    font-size: 12px;
+    color: var(--eam-muted, #788596);
+}
+
+.eam-timeline-comment {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border-radius: 6px;
+    background: var(--eam-background, #f5f7fa);
+    font-size: 13px;
+    line-height: 1.8;
+}
+
+@media (max-width: 768px) {
+    .eam-timeline-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+/* =========================================
+   Maintenance Dashboard
+========================================= */
+
+.eam-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+}
+
+.eam-dashboard-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.eam-kpi-card {
+    background: var(--eam-surface, #fff);
+    border: 1px solid var(--eam-border, #e1e5eb);
+    border-radius: 9px;
+    padding: 20px;
+    min-height: 115px;
+}
+
+.eam-kpi-label {
+    color: var(--eam-muted, #667085);
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+.eam-kpi-value {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--eam-text, #263445);
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+.eam-kpi-description {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--eam-muted, #788596);
+}
+
+.eam-section-header {
+    margin: 28px 0 12px;
+}
+
+.eam-section-header h2 {
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.eam-filter-form {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.eam-filter-form .eam-form-group {
+    min-width: 240px;
+    margin: 0;
+}
+
+.eam-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.eam-btn-secondary {
+    background: var(--eam-surface, #fff);
+    border: 1px solid var(--eam-border, #d8dee8);
+    color: var(--eam-text, #263445);
+    padding: 9px 15px;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+.eam-text-muted {
+    color: var(--eam-muted, #788596);
+    font-size: 12px;
+}
+
+.eam-dashboard-grid + .eam-card {
+    margin-top: 20px;
+}
+
+@media (max-width: 1000px) {
+    .eam-dashboard-grid,
+    .eam-dashboard-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .eam-dashboard-grid,
+    .eam-dashboard-grid-4 {
+        grid-template-columns: 1fr;
+    }
+
+    .eam-filter-form {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .eam-filter-form .eam-form-group {
+        width: 100%;
+    }
+}
+/* =========================
+   Dashboard
+   ========================= */
+
+.eam-dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+
+.eam-kpi-card {
+    padding: 20px;
+    min-height: 130px;
+}
+
+
+.eam-kpi-title {
+    font-size: 14px;
+    color: #6b7280;
+    margin-bottom: 12px;
+}
+
+
+.eam-kpi-value {
+    font-size: 32px;
+    font-weight: 700;
+}
+
+
+.eam-card {
+    margin-bottom: 20px;
+}
+
+
+.eam-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 20px;
+}
+
+
+.eam-card-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+
+.eam-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+
+.eam-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+
+.eam-table th,
+.eam-table td {
+    padding: 12px 16px;
+    text-align: right;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+
+.eam-table th {
+    font-weight: 600;
+    font-size: 13px;
+}
+
+
+.eam-table td {
+    font-size: 14px;
+}
+
+
+.eam-button-small {
+    padding: 6px 10px;
+    font-size: 12px;
+}
+
+
+@media (max-width: 1000px) {
+
+    .eam-dashboard-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+}
+
+
+@media (max-width: 600px) {
+
+    .eam-dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+
+}

@@ -1,6 +1,6 @@
 
 import uuid
-
+from django.db.models import Q
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -94,6 +94,34 @@ class WorkOrder(models.Model):
         "organization.Site",
         on_delete=models.PROTECT,
         related_name="work_orders",
+    )
+        # مسئولیت‌های سازمانی دستورکار
+
+    execution_department = models.ForeignKey(
+        "organization.Department",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="execution_work_orders",
+        verbose_name="واحد مجری",
+    )
+
+    maintenance_supervisor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="supervised_work_orders",
+        verbose_name="سرپرست تعمیرات",
+    )
+
+    final_approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="final_approval_work_orders",
+        verbose_name="تأییدکننده نهایی",
     )
 
     equipment = models.ForeignKey(
@@ -256,7 +284,87 @@ class WorkOrder(models.Model):
             errors["functional_location"] = (
                 "موقعیت فنی دستور کار باید با موقعیت فنی درخواست مبدأ یکسان باشد."
             )
+                # کنترل واحد مجری
+        if self.execution_department:
+            department = self.execution_department
 
+            if department.site_id != self.site_id:
+                errors["execution_department"] = (
+                    "واحد مجری باید متعلق به سایت دستورکار باشد."
+                )
+
+            elif not department.is_active:
+                errors["execution_department"] = (
+                    "واحد مجری غیرفعال است."
+                )
+
+            elif not department.site.is_active:
+                errors["execution_department"] = (
+                    "سایت واحد مجری غیرفعال است."
+                )
+
+        # کنترل سرپرست تعمیرات
+        if self.maintenance_supervisor:
+            if not self.execution_department_id:
+                errors["maintenance_supervisor"] = (
+                    "ابتدا واحد مجری را مشخص کنید."
+                )
+
+            else:
+                from identity.models import UserDepartmentAssignment
+
+                now = timezone.now()
+
+                supervisor_assignment = (
+                    UserDepartmentAssignment.objects.filter(
+                        user_id=self.maintenance_supervisor_id,
+                        department_id=self.execution_department_id,
+                        role="SUPERVISOR",
+                        is_active=True,
+                        valid_from__lte=now,
+                    )
+                    .filter(
+                        Q(valid_until__isnull=True)
+                        | Q(valid_until__gte=now)
+                    )
+                    .exists()
+                )
+
+                if not supervisor_assignment:
+                    errors["maintenance_supervisor"] = (
+                        "سرپرست انتخاب‌شده باید عضو فعال "
+                        "واحد مجری با نقش سرپرست باشد."
+                    )
+
+        # کنترل تأییدکننده نهایی
+        # کنترل تأییدکننده نهایی
+        if self.final_approver:
+            from identity.models import UserDepartmentAssignment
+
+            now = timezone.now()
+
+            approver_assignment = (
+                UserDepartmentAssignment.objects.filter(
+                    user_id=self.final_approver_id,
+                    department__site_id=self.site_id,
+                    department__is_active=True,
+                    department__site__is_active=True,
+                    role__in=["MANAGER", "SUPERVISOR"],
+                    is_active=True,
+                    valid_from__lte=now,
+                )
+                .filter(
+                    Q(valid_until__isnull=True)
+                    | Q(valid_until__gte=now)
+                )
+                .exists()
+            )
+
+            if not approver_assignment:
+                errors["final_approver"] = (
+                    "تأییدکننده نهایی باید عضو فعال یکی از "
+                    "واحدهای همان سایت با نقش مدیر یا سرپرست باشد."
+                )
         if errors:
             raise ValidationError(errors)
 
@@ -296,10 +404,10 @@ class WorkOrderStatusHistory(models.Model):
     )
 
     from_status = models.CharField(
-    max_length=20,
-    choices=WorkOrder.Status.choices,
-    blank=True,
-)
+        max_length=20,
+        choices=WorkOrder.Status.choices,
+        blank=True,
+    )
 
     to_status = models.CharField(
         max_length=20,
@@ -340,4 +448,104 @@ class WorkOrderStatusHistory(models.Model):
         return (
             f"{self.work_order.work_order_number}: "
             f"{self.from_status or 'INITIAL'} -> {self.to_status}"
+        )
+
+class WorkOrderResponsibilityHistory(models.Model):
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    work_order = models.ForeignKey(
+        WorkOrder,
+        on_delete=models.PROTECT,
+        related_name="responsibility_history",
+    )
+
+    previous_execution_department = models.ForeignKey(
+        "organization.Department",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    new_execution_department = models.ForeignKey(
+        "organization.Department",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    previous_maintenance_supervisor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    new_maintenance_supervisor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    previous_final_approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    new_final_approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="work_order_responsibility_changes",
+    )
+
+    comment = models.TextField(
+        blank=True,
+        verbose_name="علت تغییر",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    class Meta:
+        db_table = "work_order_responsibility_history"
+
+        ordering = ["created_at"]
+
+        verbose_name = "تاریخچه مسئولیت دستورکار"
+        verbose_name_plural = "تاریخچه مسئولیت‌های دستورکار"
+
+        indexes = [
+            models.Index(
+                fields=["work_order", "created_at"],
+                name="ix_wo_resp_history_date",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.work_order.work_order_number} - "
+            f"تغییر مسئولیت در {self.created_at}"
         )

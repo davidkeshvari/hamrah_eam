@@ -1,0 +1,15 @@
+{% if messages %}
+
+    <div class="eam-messages">
+
+        {% for message in messages %}
+
+            <div class="eam-message eam-message-{{ message.tags }}">
+                {{ message }}
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+{% endif %}

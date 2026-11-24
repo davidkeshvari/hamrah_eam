@@ -1,0 +1,107 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+
+<div class="dashboard-intro">
+    <h1>Hamrah EAM</h1>
+
+    <p>
+        سامانه مدیریت دارایی‌ها و نگهداری و تعمیرات
+    </p>
+</div>
+
+<div class="dashboard-grid">
+
+    <div class="dashboard-card">
+        <div class="card-title">🏢 سازمان و سایت‌ها</div>
+        <div class="card-description">
+            مدیریت ساختار سازمانی، سایت‌ها و دسترسی‌های مرتبط
+        </div>
+    </div>
+
+    <div class="dashboard-card">
+        <div class="card-title">⚙️ دارایی‌ها و تجهیزات</div>
+        <div class="card-description">
+            مدیریت تجهیزات، کلاس‌های تجهیزات و موقعیت‌های عملیاتی
+        </div>
+    </div>
+
+    <div class="dashboard-card">
+        <div class="card-title">🔧 نگهداری و تعمیرات</div>
+        <div class="card-description">
+            مدیریت Work Order، Task و گزارش‌های تعمیراتی
+        </div>
+    </div>
+
+    <div class="dashboard-card">
+        <div class="card-title">👥 کاربران و دسترسی‌ها</div>
+        <div class="card-description">
+            مدیریت کاربران، گروه‌ها و دسترسی کاربران به سایت‌ها
+        </div>
+    </div>
+
+</div>
+
+{{ block.super }}
+
+{% endblock %}
+
+
+{% block extrastyle %}
+
+{{ block.super }}
+
+<style>
+
+    .dashboard-intro {
+        background: #ffffff;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 24px;
+        margin-bottom: 24px;
+    }
+
+    .dashboard-intro h1 {
+        margin: 0 0 8px 0;
+        font-size: 28px;
+    }
+
+    .dashboard-intro p {
+        margin: 0;
+        color: #666;
+        font-size: 15px;
+    }
+
+    .dashboard-grid {
+        display: grid;
+        grid-template-columns: repeat(
+            auto-fit,
+            minmax(220px, 1fr)
+        );
+        gap: 16px;
+        margin-bottom: 30px;
+    }
+
+    .dashboard-card {
+        background: #ffffff;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 20px;
+        min-height: 120px;
+    }
+
+    .card-title {
+        font-size: 17px;
+        font-weight: bold;
+        margin-bottom: 12px;
+    }
+
+    .card-description {
+        color: #666;
+        font-size: 14px;
+        line-height: 1.8;
+    }
+
+</style>
+
+{% endblock %}

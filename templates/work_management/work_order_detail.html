@@ -1,0 +1,651 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+    جزئیات دستورکار | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / دستورکارها / جزئیات
+{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+
+<div class="eam-page-header wo-page-header">
+
+    <div>
+        <div class="wo-eyebrow">مدیریت کار / دستورکارها</div>
+
+        <h1 class="eam-page-title">
+            جزئیات دستورکار
+        </h1>
+
+        <div class="eam-page-subtitle wo-number">
+            {{ work_order.work_order_number }}
+        </div>
+    </div>
+
+    <div class="wo-header-actions">
+        <a
+            href="{% url 'work_management:work_order_list' %}"
+            class="eam-button eam-button-secondary"
+        >
+            بازگشت به فهرست
+        </a>
+    </div>
+
+</div>
+
+
+<!-- Work Order Summary -->
+
+<div class="wo-summary-card">
+
+    <div class="wo-summary-main">
+
+        <div class="wo-summary-label">
+            عنوان دستورکار
+        </div>
+
+        <h2 class="wo-summary-title">
+            {{ work_order.title }}
+        </h2>
+
+        <div class="wo-summary-meta">
+
+            <span>
+                {{ work_order.get_work_type_display }}
+            </span>
+
+            <span class="wo-meta-separator">|</span>
+
+            <span>
+                اولویت: {{ work_order.get_priority_display }}
+            </span>
+
+        </div>
+
+    </div>
+
+    <div class="wo-summary-status">
+
+        <div class="wo-summary-label">
+            وضعیت دستورکار
+        </div>
+
+        <span class="eam-status wo-status">
+            {{ work_order.get_status_display }}
+        </span>
+
+    </div>
+
+</div>
+
+
+<!-- Main Information -->
+
+<div class="wo-section-heading">
+    اطلاعات دستورکار
+</div>
+
+<div class="eam-detail-grid wo-info-grid">
+
+    <div class="eam-card wo-info-card">
+
+        <div class="eam-card-header">
+            <h2>اطلاعات اصلی</h2>
+        </div>
+
+        <div class="wo-field-list">
+
+            <div class="wo-field">
+                <div class="eam-detail-label">شماره دستورکار</div>
+                <div class="eam-detail-value">
+                    {{ work_order.work_order_number }}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">عنوان</div>
+                <div class="eam-detail-value">
+                    {{ work_order.title }}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">نوع کار</div>
+                <div class="eam-detail-value">
+                    {{ work_order.get_work_type_display }}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">اولویت</div>
+                <div class="eam-detail-value">
+                    {{ work_order.get_priority_display }}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">وضعیت</div>
+                <div class="eam-detail-value">
+                    <span class="eam-status wo-status">
+                        {{ work_order.get_status_display }}
+                    </span>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="eam-card">
+        <div class="eam-card-header">
+            <h3>عملیات دستورکار</h3>
+        </div>
+
+        <div class="eam-card-body">
+            <div class="eam-action-group">
+
+                {% if work_order.status == "DRAFT" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'plan' %}">
+                        {% csrf_token %}
+
+                        <div class="eam-form-group">
+                            <label>شروع برنامه‌ریزی‌شده</label>
+                            <input type="datetime-local"
+                                name="planned_start"
+                                class="eam-form-control">
+                        </div>
+
+                        <div class="eam-form-group">
+                            <label>پایان برنامه‌ریزی‌شده</label>
+                            <input type="datetime-local"
+                                name="planned_end"
+                                class="eam-form-control">
+                        </div>
+
+                        <button type="submit" class="eam-btn eam-btn-primary">
+                            برنامه‌ریزی دستورکار
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if work_order.status == "PLANNED" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'release' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="eam-btn eam-btn-primary">
+                            آزادسازی دستورکار
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if work_order.status == "RELEASED" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'start' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="eam-btn eam-btn-primary">
+                            شروع اجرا
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if work_order.status == "IN_PROGRESS" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'hold' %}">
+                        {% csrf_token %}
+
+                        <div class="eam-form-group">
+                            <label>علت توقف</label>
+                            <textarea name="reason"
+                                    class="eam-form-control"
+                                    required></textarea>
+                        </div>
+
+                        <button type="submit" class="eam-btn eam-btn-warning">
+                            توقف دستورکار
+                        </button>
+                    </form>
+
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'complete' %}">
+                        {% csrf_token %}
+
+                        <div class="eam-form-group">
+                            <label>توضیحات تکمیل</label>
+                            <textarea name="comment"
+                                    class="eam-form-control"></textarea>
+                        </div>
+
+                        <button type="submit" class="eam-btn eam-btn-success">
+                            تکمیل دستورکار
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if work_order.status == "ON_HOLD" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'resume' %}">
+                        {% csrf_token %}
+
+                        <div class="eam-form-group">
+                            <label>توضیحات ادامه اجرا</label>
+                            <textarea name="comment"
+                                    class="eam-form-control"></textarea>
+                        </div>
+
+                        <button type="submit" class="eam-btn eam-btn-primary">
+                            ادامه اجرا
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if work_order.status == "COMPLETED" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'close' %}">
+                        {% csrf_token %}
+
+                        <div class="eam-form-group">
+                            <label>توضیحات بستن دستورکار</label>
+                            <textarea name="comment"
+                                    class="eam-form-control"></textarea>
+                        </div>
+
+                        <button type="submit" class="eam-btn eam-btn-success">
+                            بستن دستورکار
+                        </button>
+                    </form>
+                {% endif %}
+
+                {% if work_order.status != "CLOSED" and work_order.status != "CANCELLED" %}
+                    <form method="post"
+                        action="{% url 'work_management:work_order_action' work_order.pk 'cancel' %}">
+                        {% csrf_token %}
+
+                        <div class="eam-form-group">
+                            <label>علت لغو</label>
+                            <textarea name="reason"
+                                    class="eam-form-control"
+                                    required></textarea>
+                        </div>
+
+                        <button type="submit" class="eam-btn eam-btn-danger">
+                            لغو دستورکار
+                        </button>
+                    </form>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+    <div class="eam-card wo-info-card">
+
+        <div class="eam-card-header">
+            <h2>مکان و تجهیز</h2>
+        </div>
+
+        <div class="wo-field-list">
+
+            <div class="wo-field">
+                <div class="eam-detail-label">سایت</div>
+                <div class="eam-detail-value">
+                    {{ work_order.site.name }}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">تجهیز</div>
+                <div class="eam-detail-value">
+                    {% if work_order.equipment %}
+                        {{ work_order.equipment }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">محل عملکردی</div>
+                <div class="eam-detail-value">
+                    {% if work_order.functional_location %}
+                        {{ work_order.functional_location }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">شروع برنامه‌ریزی‌شده</div>
+                <div class="eam-detail-value">
+                    {% if work_order.planned_start %}
+                        {{ work_order.planned_start|date:"Y/m/d H:i" }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="wo-field">
+                <div class="eam-detail-label">پایان برنامه‌ریزی‌شده</div>
+                <div class="eam-detail-value">
+                    {% if work_order.planned_end %}
+                        {{ work_order.planned_end|date:"Y/m/d H:i" }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- Creation Information -->
+
+<div class="eam-card wo-origin-card">
+
+    <div class="eam-card-header">
+        <h2>اطلاعات ایجاد دستورکار</h2>
+    </div>
+
+    <div class="wo-origin-grid">
+
+        <div class="wo-field">
+            <div class="eam-detail-label">ایجادکننده</div>
+
+            <div class="eam-detail-value">
+                {% if work_order.created_by %}
+                    {{ work_order.created_by }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="wo-field">
+            <div class="eam-detail-label">درخواست کار مبنا</div>
+
+            <div class="eam-detail-value">
+                {% if work_order.source_request %}
+
+                    <a
+                        href="{% url 'work_management:work_request_detail' work_order.source_request.pk %}"
+                        class="wo-reference-link"
+                    >
+                        {{ work_order.source_request.request_number }}
+                        <span>مشاهده درخواست ←</span>
+                    </a>
+
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<div class="eam-card">
+    <div class="eam-card-header">
+        <h3>تاریخچه تغییر وضعیت دستورکار</h3>
+    </div>
+
+    <div class="eam-card-body">
+
+        {% with histories=work_order.status_history.all %}
+            {% if histories %}
+
+                <div class="eam-table-wrapper">
+                    <table class="eam-table">
+                        <thead>
+                            <tr>
+                                <th>وضعیت قبلی</th>
+                                <th>وضعیت جدید</th>
+                                <th>تغییردهنده</th>
+                                <th>توضیحات</th>
+                                <th>تاریخ و ساعت</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for history in histories %}
+                                <tr>
+                                    <td>
+                                        {{ history.from_status|default:"—" }}
+                                    </td>
+
+                                    <td>
+                                        <strong>
+                                            {{ history.to_status }}
+                                        </strong>
+                                    </td>
+
+                                    <td>
+                                        {{ history.changed_by|default:"—" }}
+                                    </td>
+
+                                    <td>
+                                        {{ history.comment|default:"—" }}
+                                    </td>
+
+                                    <td>
+                                        {{ history.created_at|date:"Y/m/d H:i" }}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            {% else %}
+                <p class="eam-empty-state">
+                    هنوز تاریخچه‌ای برای این دستورکار ثبت نشده است.
+                </p>
+            {% endif %}
+        {% endwith %}
+
+    </div>
+</div>
+
+<div class="eam-card">
+    <div class="eam-card-header">
+        <h3>گردش وضعیت دستورکار</h3>
+        <span class="eam-card-subtitle">
+            تاریخچه عملیات و تغییر وضعیت
+        </span>
+    </div>
+
+    <div class="eam-card-body">
+
+        {% if status_timeline %}
+
+            <div class="eam-timeline">
+
+                {% for item in status_timeline %}
+                    <div class="eam-timeline-item">
+
+                        <div class="eam-timeline-marker">
+                            <span></span>
+                        </div>
+
+                        <div class="eam-timeline-content">
+
+                            <div class="eam-timeline-heading">
+                                <strong>
+                                    {{ item.to_status }}
+                                </strong>
+
+                                <span class="eam-timeline-date">
+                                    {{ item.created_at|date:"Y/m/d H:i" }}
+                                </span>
+                            </div>
+
+                            <div class="eam-timeline-transition">
+                                {% if item.from_status %}
+                                    {{ item.from_status }}
+                                    <span>←</span>
+                                {% endif %}
+
+                                {{ item.to_status }}
+                            </div>
+
+                            <div class="eam-timeline-meta">
+                                <span>
+                                    کاربر:
+                                    {{ item.changed_by|default:"سیستم" }}
+                                </span>
+                            </div>
+
+                            {% if item.comment %}
+                                <div class="eam-timeline-comment">
+                                    {{ item.comment }}
+                                </div>
+                            {% endif %}
+
+                        </div>
+                    </div>
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+
+            <div class="eam-empty-state">
+                هنوز تغییری در وضعیت این دستورکار ثبت نشده است.
+            </div>
+
+        {% endif %}
+
+    </div>
+</div>
+<!-- Tasks -->
+
+<div class="eam-card wo-tasks-card">
+
+    <div class="eam-card-header-actions wo-tasks-header">
+
+        <div class="eam-card-header">
+            <h2>فعالیت‌های تعمیراتی</h2>
+            <div class="wo-section-subtitle">
+                فعالیت‌های تعریف‌شده برای اجرای این دستورکار
+            </div>
+        </div>
+
+        <div class="wo-task-count">
+            <span>تعداد فعالیت‌ها</span>
+            <strong>{{ work_order.tasks.count }}</strong>
+        </div>
+
+    </div>
+
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table wo-task-table">
+
+            <thead>
+                <tr>
+                    <th>ردیف</th>
+                    <th>عنوان فعالیت</th>
+                    <th>مسئول</th>
+                    <th>وضعیت</th>
+                    <th>مدت برنامه‌ریزی‌شده</th>
+                    <th>شروع واقعی</th>
+                    <th>پایان واقعی</th>
+                    <th>عملیات</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for task in work_order.tasks.all %}
+
+                <tr>
+
+                    <td>
+                        {{ task.sequence }}
+                    </td>
+
+                    <td class="wo-task-title">
+                        {{ task.title }}
+                    </td>
+
+                    <td>
+                        {% if task.assigned_to %}
+                            {{ task.assigned_to }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="eam-status">
+                            {{ task.get_status_display }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if task.planned_duration_minutes %}
+                            {{ task.planned_duration_minutes }} دقیقه
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if task.actual_start %}
+                            {{ task.actual_start|date:"Y/m/d H:i" }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if task.actual_end %}
+                            {{ task.actual_end|date:"Y/m/d H:i" }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <a
+                            href="{% url 'maintenance:task_detail' task.pk %}"
+                            class="eam-button eam-button-secondary wo-task-button"
+                        >
+                            مشاهده فعالیت
+                        </a>
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="8">
+                        <div class="eam-empty-state">
+                            هنوز فعالیتی برای این دستورکار ثبت نشده است.
+                        </div>
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

@@ -99,6 +99,38 @@ class WorkOrderTask(models.Model):
         verbose_name="توضیحات نتیجه فعالیت",
     )
 
+    @property
+    def labor_cost(self):
+        return sum(
+            entry.total_cost
+            for entry in self.labor_entries.all()
+        )
+
+
+    @property
+    def material_cost(self):
+        return sum(
+            entry.total_cost
+            for entry in self.material_entries.all()
+        )
+
+
+    @property
+    def external_service_cost(self):
+        return sum(
+            entry.total_cost
+            for entry in self.external_service_entries.all()
+        )
+
+
+    @property
+    def total_cost(self):
+        return (
+            self.labor_cost
+            + self.material_cost
+            + self.external_service_cost
+        )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     updated_at = models.DateTimeField(auto_now=True)
@@ -129,6 +161,10 @@ class WorkOrderTask(models.Model):
                 "Can skip work order task",
             ),
             ("pause_workordertask", "Can pause work order task"),
+            (
+                "view_task_performance_report",
+                "Can view task performance reports",
+            ),
         ]
 
         constraints = [
@@ -670,3 +706,384 @@ class WorkOrderTaskExecutionReport(models.Model):
 
     def __str__(self):
         return self.report_number
+
+class WorkOrderTaskLaborEntry(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    task = models.ForeignKey(
+        WorkOrderTask,
+        on_delete=models.PROTECT,
+        related_name="labor_entries",
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="work_order_task_labor_entries",
+    )
+
+    start_time = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    end_time = models.DateTimeField(
+        null=True,
+        blank=True,
+    )
+
+    hours = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+
+    hourly_rate = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+    )
+
+    description = models.TextField(
+        blank=True,
+        default="",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        db_table = "work_order_task_labor_entries"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(
+                fields=["task", "created_at"],
+                name="ix_labor_task_created",
+            ),
+            models.Index(
+                fields=["user", "created_at"],
+                name="ix_labor_user_created",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.start_time and self.end_time:
+            if self.end_time < self.start_time:
+                errors["end_time"] = (
+                    "زمان پایان نمی‌تواند قبل از زمان شروع باشد."
+                )
+
+        if self.hours is not None and self.hours < 0:
+            errors["hours"] = (
+                "ساعات کار نمی‌تواند منفی باشد."
+            )
+
+        if self.hourly_rate < 0:
+            errors["hourly_rate"] = (
+                "نرخ ساعتی نمی‌تواند منفی باشد."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def total_cost(self):
+        if self.hours is None:
+            return 0
+
+        return self.hours * self.hourly_rate
+
+    def __str__(self):
+        return (
+            f"{self.task} - "
+            f"{self.user} - "
+            f"{self.hours or 0} h"
+        )   
+
+class WorkOrderTaskMaterialEntry(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    task = models.ForeignKey(
+        WorkOrderTask,
+        on_delete=models.PROTECT,
+        related_name="material_entries",
+    )
+
+    material_code = models.CharField(
+        max_length=100,
+    )
+
+    material_name = models.CharField(
+        max_length=255,
+    )
+
+    quantity = models.DecimalField(
+        max_digits=12,
+        decimal_places=3,
+    )
+
+    unit = models.CharField(
+        max_length=30,
+    )
+
+    unit_cost = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+    )
+
+    description = models.TextField(
+        blank=True,
+        default="",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        db_table = "work_order_task_material_entries"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(
+                fields=["task", "created_at"],
+                name="ix_material_task_created",
+            ),
+            models.Index(
+                fields=["material_code"],
+                name="ix_material_code",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.quantity <= 0:
+            errors["quantity"] = (
+                "مقدار مصرف باید بیشتر از صفر باشد."
+            )
+
+        if self.unit_cost < 0:
+            errors["unit_cost"] = (
+                "قیمت واحد نمی‌تواند منفی باشد."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def total_cost(self):
+        return self.quantity * self.unit_cost
+
+    def __str__(self):
+        return (
+            f"{self.material_code} - "
+            f"{self.material_name} - "
+            f"{self.quantity} {self.unit}"
+        )     
+
+class WorkOrderTaskToolEntry(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    task = models.ForeignKey(
+        WorkOrderTask,
+        on_delete=models.PROTECT,
+        related_name="tool_entries",
+    )
+
+    tool_code = models.CharField(
+        max_length=100,
+    )
+
+    tool_name = models.CharField(
+        max_length=255,
+    )
+
+    quantity = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=1,
+    )
+
+    unit = models.CharField(
+        max_length=30,
+        default="عدد",
+    )
+
+    description = models.TextField(
+        blank=True,
+        default="",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        db_table = "work_order_task_tool_entries"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(
+                fields=["task", "created_at"],
+                name="ix_tool_task_created",
+            ),
+            models.Index(
+                fields=["tool_code"],
+                name="ix_tool_code",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.quantity <= 0:
+            errors["quantity"] = (
+                "تعداد ابزار باید بیشتر از صفر باشد."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return (
+            f"{self.tool_code} - "
+            f"{self.tool_name} - "
+            f"{self.quantity} {self.unit}"
+        )    
+
+
+class WorkOrderTaskExternalServiceEntry(models.Model):
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    task = models.ForeignKey(
+        WorkOrderTask,
+        on_delete=models.PROTECT,
+        related_name="external_service_entries",
+    )
+
+    service_provider = models.CharField(
+        max_length=255,
+    )
+
+    service_description = models.TextField(
+        blank=True,
+        default="",
+    )
+
+    quantity = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=1,
+    )
+
+    unit = models.CharField(
+        max_length=30,
+        default="خدمت",
+    )
+
+    unit_cost = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        default=0,
+    )
+
+    reference_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+    )
+
+    description = models.TextField(
+        blank=True,
+        default="",
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = models.DateTimeField(
+        auto_now=True,
+    )
+
+    class Meta:
+        db_table = "work_order_task_external_service_entries"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(
+                fields=["task", "created_at"],
+                name="ix_extsvc_task_created",
+            ),
+            models.Index(
+                fields=["service_provider"],
+                name="ix_extsvc_provider",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+
+        errors = {}
+
+        if self.quantity <= 0:
+            errors["quantity"] = (
+                "مقدار خدمت باید بیشتر از صفر باشد."
+            )
+
+        if self.unit_cost < 0:
+            errors["unit_cost"] = (
+                "هزینه واحد نمی‌تواند منفی باشد."
+            )
+
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def total_cost(self):
+        return self.quantity * self.unit_cost
+
+    def __str__(self):
+        return (
+            f"{self.service_provider} - "
+            f"{self.service_description}"
+        )
+
+

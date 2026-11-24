@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}
+    Work Requests | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / درخواست‌های کار
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            درخواست‌های کار
+        </h1>
+
+        <div class="eam-page-subtitle">
+            درخواست‌های کار در انتظار بررسی
+        </div>
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+                    <th>شماره درخواست</th>
+                    <th>عنوان</th>
+                    <th>نوع درخواست</th>
+                    <th>اولویت</th>
+                    <th>سایت</th>
+                    <th>تجهیز</th>
+                    <th>درخواست‌کننده</th>
+                    <th>تاریخ درخواست</th>
+                    <th>وضعیت</th>
+                    <th>عملیات</th>
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for work_request in work_requests %}
+
+                <tr>
+
+                    <td>
+                        {{ work_request.request_number }}
+                    </td>
+
+                    <td>
+                        {{ work_request.title }}
+                    </td>
+
+                    <td>
+                        {{ work_request.get_request_type_display }}
+                    </td>
+
+                    <td>
+                        {{ work_request.get_priority_display }}
+                    </td>
+
+                    <td>
+                        {{ work_request.site.name }}
+                    </td>
+
+                    <td>
+                        {% if work_request.equipment %}
+                            {{ work_request.equipment }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {{ work_request.requested_by }}
+                    </td>
+
+                    <td>
+                        {{ work_request.requested_at|date:"Y/m/d H:i" }}
+                    </td>
+
+                    <td>
+                        <span class="eam-status">
+                            {{ work_request.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <a
+                            href="{% url 'work_management:work_request_detail' work_request.pk %}"
+                            class="eam-button eam-button-secondary"
+                        >
+                            مشاهده
+                        </a>
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="10">
+                        هیچ درخواست کاری در انتظار بررسی وجود ندارد.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

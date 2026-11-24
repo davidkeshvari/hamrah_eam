@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}
+    جزئیات درخواست کار | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / درخواست‌های کار / جزئیات
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+    <div>
+        <h1 class="eam-page-title">
+            جزئیات درخواست کار
+        </h1>
+
+        <div class="eam-page-subtitle">
+            {{ work_request.request_number }}
+        </div>
+    </div>
+
+    <div>
+        <a
+            href="{% url 'work_management:work_request_list' %}"
+            class="eam-button eam-button-secondary"
+        >
+            بازگشت به فهرست
+        </a>
+    </div>
+</div>
+
+
+<div class="eam-detail-grid">
+
+    <div class="eam-card">
+
+        <div class="eam-card-header">
+            <h2>اطلاعات درخواست</h2>
+        </div>
+
+        <div class="eam-detail-label">
+            شماره درخواست
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.request_number }}
+        </div>
+
+
+        <div class="eam-detail-label">
+            عنوان
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.title }}
+        </div>
+
+
+        <div class="eam-detail-label">
+            نوع درخواست
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.get_request_type_display }}
+        </div>
+
+
+        <div class="eam-detail-label">
+            اولویت
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.get_priority_display }}
+        </div>
+
+
+        <div class="eam-detail-label">
+            وضعیت
+        </div>
+
+        <div class="eam-detail-value">
+            <span class="eam-status">
+                {{ work_request.get_status_display }}
+            </span>
+        </div>
+
+    </div>
+
+
+    <div class="eam-card">
+
+        <div class="eam-card-header">
+            <h2>اطلاعات فنی و سازمانی</h2>
+        </div>
+
+        <div class="eam-detail-label">
+            سایت
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.site.name }}
+        </div>
+
+
+        <div class="eam-detail-label">
+            تجهیز
+        </div>
+
+        <div class="eam-detail-value">
+            {% if work_request.equipment %}
+                {{ work_request.equipment }}
+            {% else %}
+                -
+            {% endif %}
+        </div>
+
+
+        <div class="eam-detail-label">
+            محل عملکردی
+        </div>
+
+        <div class="eam-detail-value">
+            {% if work_request.functional_location %}
+                {{ work_request.functional_location }}
+            {% else %}
+                -
+            {% endif %}
+        </div>
+
+
+        <div class="eam-detail-label">
+            درخواست‌دهنده
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.requested_by }}
+        </div>
+
+
+        <div class="eam-detail-label">
+            تاریخ درخواست
+        </div>
+
+        <div class="eam-detail-value">
+            {{ work_request.requested_at|date:"Y/m/d H:i" }}
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>شرح درخواست</h2>
+    </div>
+
+    <div class="eam-detail-description">
+        {% if work_request.description %}
+            {{ work_request.description|linebreaks }}
+        {% else %}
+            شرحی برای این درخواست ثبت نشده است.
+        {% endif %}
+    </div>
+
+</div>
+
+{% endblock %}

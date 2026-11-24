@@ -6,10 +6,17 @@ from .models import (
     WorkOrderTask,
     WorkOrderTaskStatusHistory,
     WorkOrderTaskAssignmentHistory,
+    WorkOrderTaskExecutionReport,
+    WorkOrderTaskLaborEntry,
+    WorkOrderTaskMaterialEntry,
+    WorkOrderTaskToolEntry,
+    WorkOrderTaskExternalServiceEntry,
 )
+
 from identity.models import UserSiteAccess
 from work_orders.models import WorkOrder
 from maintenance.models import WorkOrderTaskTimeSegment
+
 
 ALLOWED_TRANSITIONS = {
     WorkOrderTask.Status.NOT_STARTED: {
@@ -69,7 +76,6 @@ def check_task_operator(task, actor):
             )
 
 
-@transaction.atomic
 
 @transaction.atomic
 def change_task_status(
@@ -415,3 +421,168 @@ def assign_task(*, task_id, technician, actor):
     )
 
     return task
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+
+from work_orders.models import WorkOrder, WorkOrderStatusHistory
+
+def validate_work_order_closure(work_order):
+    errors = {}
+
+    tasks = work_order.tasks.all()
+
+    if not tasks.exists():
+        errors["tasks"] = (
+            "برای بستن Work Order حداقل یک وظیفه تعمیراتی باید وجود داشته باشد."
+        )
+    else:
+        # تمام Taskها باید Completed باشند
+        incomplete_tasks = tasks.exclude(status="COMPLETED")
+
+        if incomplete_tasks.exists():
+            errors["tasks"] = (
+                "تمام وظایف تعمیراتی باید قبل از بستن Work Order تکمیل شده باشند."
+            )
+
+        # تمام Taskها باید Execution Report داشته باشند
+        tasks_without_report = []
+
+        # Report باید دارای شرح کار انجام‌شده نیز باشد
+        tasks_with_empty_work_performed = []
+
+        for task in tasks:
+            reports = task.execution_reports.all()
+
+            if not reports.exists():
+                tasks_without_report.append(task)
+                continue
+
+            if not any(
+                report.work_performed.strip()
+                for report in reports
+            ):
+                tasks_with_empty_work_performed.append(task)
+
+        if tasks_without_report:
+            errors["execution_report"] = (
+                "برای تمام وظایف تعمیراتی باید گزارش اجرای تعمیر ثبت شده باشد."
+            )
+
+        if tasks_with_empty_work_performed:
+            errors["work_performed"] = (
+                "گزارش اجرای تعمیر باید شامل شرح کار انجام‌شده باشد."
+            )
+
+    # فقط COMPLETED قابل تبدیل به CLOSED است
+    if work_order.status != "COMPLETED":
+        errors["status"] = (
+            "فقط Work Order با وضعیت COMPLETED می‌تواند بسته شود."
+        )
+
+    if errors:
+        raise ValidationError(errors)
+
+    return True
+
+@transaction.atomic
+def close_work_order(work_order, actor=None, comment=""):
+    validate_work_order_closure(work_order)
+
+    old_status = work_order.status
+
+    work_order.status = WorkOrder.Status.CLOSED
+
+    work_order.save(
+        update_fields=["status", "updated_at"]
+    )
+
+    WorkOrderStatusHistory.objects.create(
+        work_order=work_order,
+        from_status=old_status,
+        to_status=WorkOrder.Status.CLOSED,
+        changed_by=actor,
+        comment=comment or "بستن دستور کار پس از تکمیل موفق",
+    )
+
+    return work_order 
+
+
+import uuid
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import WorkOrderTaskExecutionReport
+
+
+@transaction.atomic
+def create_task_execution_report(
+    *,
+    task,
+    actor,
+    cleaned_data,
+):
+    report_number = (
+        f"ER-{timezone.now():%Y%m%d}-"
+        f"{uuid.uuid4().hex[:8].upper()}"
+    )
+
+    report = WorkOrderTaskExecutionReport.objects.create(
+        task=task,
+        report_number=report_number,
+        reported_by=actor,
+        **cleaned_data,
+    )
+
+    return report
+
+@transaction.atomic
+def create_task_labor_entry(
+    *,
+    task,
+    actor,
+    cleaned_data,
+):
+    entry = WorkOrderTaskLaborEntry.objects.create(
+        task=task,
+        user=actor,
+        **cleaned_data,
+    )
+
+    return entry        
+
+@transaction.atomic
+def create_task_material_entry(
+    *,
+    task,
+    actor,
+    cleaned_data,
+):
+    entry = WorkOrderTaskMaterialEntry.objects.create(
+        task=task,
+        **cleaned_data,
+    )
+
+    return entry    
+
+@transaction.atomic
+def create_task_tool_entry(*, task, actor, cleaned_data):
+    entry = WorkOrderTaskToolEntry.objects.create(
+        task=task,
+        **cleaned_data,
+    )
+    return entry    
+
+@transaction.atomic
+def create_task_external_service_entry(
+    *,
+    task,
+    actor,
+    cleaned_data,
+):
+    entry = WorkOrderTaskExternalServiceEntry.objects.create(
+        task=task,
+        **cleaned_data,
+    )
+    return entry    

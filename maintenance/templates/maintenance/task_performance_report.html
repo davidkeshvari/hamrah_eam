@@ -1,0 +1,345 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>گزارش عملکرد وظایف تعمیراتی</title>
+
+    <style>
+        body {
+            font-family: Tahoma, Arial, sans-serif;
+            margin: 30px;
+            background: #f5f5f5;
+        }
+
+        h1 {
+            margin-bottom: 25px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: right;
+            vertical-align: top;
+        }
+
+        th {
+            background: #eeeeee;
+        }
+
+        tr:nth-child(even) {
+            background: #fafafa;
+        }
+
+        .positive {
+            color: #b00020;
+        }
+
+        .negative {
+            color: #006400;
+        }
+
+        .neutral {
+            color: #555;
+        }
+
+        .pause-detail {
+            margin-bottom: 6px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .pause-detail:last-child {
+            border-bottom: none;
+        }
+        .filter-form {
+    background: white;
+    padding: 18px;
+    margin-bottom: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 15px;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.filter-field input,
+.filter-field select,
+.filter-form button {
+    padding: 9px;
+    font-family: Tahoma, Arial, sans-serif;
+}
+
+.filter-form button {
+    cursor: pointer;
+}
+.summary-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(180px, 1fr));
+    gap: 15px;
+    margin: 20px 0;
+}
+
+.summary-card {
+    background: #ffffff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 18px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.summary-title {
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 10px;
+}
+
+.summary-value {
+    font-size: 24px;
+    font-weight: bold;
+    color: #222;
+}
+
+.summary-unit {
+    font-size: 12px;
+    font-weight: normal;
+    color: #777;
+}
+
+@media (max-width: 900px) {
+    .summary-cards {
+        grid-template-columns: repeat(2, minmax(160px, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .summary-cards {
+        grid-template-columns: 1fr;
+    }
+}
+    </style>
+</head>
+
+<body>
+
+
+<h1>گزارش عملکرد وظایف تعمیراتی</h1>
+
+<form method="get" class="filter-form">
+
+    <div class="filter-field">
+        <label for="site">سایت:</label>
+        <select name="site" id="site">
+            <option value="">همه سایت‌های مجاز</option>
+
+            {% for site in available_sites %}
+                <option
+                    value="{{ site.id }}"
+                    {% if selected_site == site.id|stringformat:"s" %}
+                        selected
+                    {% endif %}
+                >
+                    {{ site.name }} ({{ site.code }})
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filter-field">
+        <label for="start_date">از تاریخ شروع:</label>
+        <input
+            type="date"
+            id="start_date"
+            name="start_date"
+            value="{{ start_date }}"
+        >
+    </div>
+
+    <div class="filter-field">
+        <label for="end_date">تا تاریخ شروع:</label>
+        <input
+            type="date"
+            id="end_date"
+            name="end_date"
+            value="{{ end_date }}"
+        >
+    </div>
+
+        <button type="submit">اعمال فیلتر</button>
+
+        <a
+            href="{% url 'maintenance:task_performance_report_export' %}?site={{ selected_site }}&start_date={{ start_date }}&end_date={{ end_date }}"
+            target="_blank"
+        >
+            دانلود Excel
+        </a>
+
+        <a href="{% url 'maintenance:task_performance_report' %}">
+            حذف فیلترها
+        </a>
+
+</form>
+
+<table>
+    <!-- Summary Cards -->
+    <div class="summary-cards">
+
+        <div class="summary-card">
+            <div class="summary-title">کل وظایف</div>
+            <div class="summary-value">
+                {{ summary.total_tasks }}
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">تکمیل شده</div>
+            <div class="summary-value">
+                {{ summary.completed_tasks }}
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">در حال انجام</div>
+            <div class="summary-value">
+                {{ summary.in_progress_tasks }}
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">شروع نشده</div>
+            <div class="summary-value">
+                {{ summary.not_started_tasks }}
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">زمان برنامه‌ریزی‌شده</div>
+            <div class="summary-value">
+                {{ summary.planned_minutes|floatformat:2 }}
+                <span class="summary-unit">دقیقه</span>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">زمان واقعی کار</div>
+            <div class="summary-value">
+                {{ summary.actual_work_minutes|floatformat:2 }}
+                <span class="summary-unit">دقیقه</span>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">زمان توقف</div>
+            <div class="summary-value">
+                {{ summary.actual_pause_minutes|floatformat:2 }}
+                <span class="summary-unit">دقیقه</span>
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-title">انحراف زمان</div>
+            <div class="summary-value">
+                {{ summary.variance_minutes|floatformat:2 }}
+                <span class="summary-unit">دقیقه</span>
+            </div>
+        </div>
+
+    </div>
+    <thead>
+        <tr>
+            <th>دستورکار</th>
+            <th>وظیفه</th>
+            <th>تکنسین</th>
+            <th>زمان برنامه‌ریزی‌شده (دقیقه)</th>
+            <th>زمان واقعی کار (دقیقه)</th>
+            <th>اختلاف (دقیقه)</th>
+            <th>زمان توقف (دقیقه)</th>
+            <th>تعداد توقف</th>
+            <th>جزئیات توقف‌ها</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for row in report_rows %}
+        <tr>
+            <td>{{ row.task.work_order }}</td>
+
+            <td>{{ row.task.title }}</td>
+
+            <td>
+                {% if row.task.assigned_to %}
+                    {{ row.task.assigned_to }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>
+                {% if row.planned_minutes is not None %}
+                    {{ row.planned_minutes }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>{{ row.actual_work_minutes }}</td>
+
+            <td>
+                {% if row.variance_minutes is not None %}
+                    {% if row.variance_minutes > 0 %}
+                        <span class="positive">
+                            +{{ row.variance_minutes }}
+                        </span>
+                    {% elif row.variance_minutes < 0 %}
+                        <span class="negative">
+                            {{ row.variance_minutes }}
+                        </span>
+                    {% else %}
+                        <span class="neutral">0</span>
+                    {% endif %}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>{{ row.actual_pause_minutes }}</td>
+
+            <td>{{ row.pause_count }}</td>
+
+            <td>
+                {% for pause in row.pause_details %}
+                    <div class="pause-detail">
+                        <strong>{{ pause.reason_code }}</strong>
+                        <br>
+                        مدت: {{ pause.duration_minutes }} دقیقه
+                    </div>
+                {% empty %}
+                    -
+                {% endfor %}
+            </td>
+        </tr>
+
+        {% empty %}
+        <tr>
+            <td colspan="9">
+                هیچ وظیفه‌ای برای نمایش وجود ندارد.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+</body>
+</html>

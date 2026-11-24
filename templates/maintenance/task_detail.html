@@ -1,0 +1,1528 @@
+{% extends "base.html" %}
+
+{% block title %}
+    فعالیت تعمیراتی | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / فعالیت‌های تعمیراتی / جزئیات
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            {{ task.title }}
+        </h1>
+
+        <div class="eam-page-subtitle">
+            فعالیت شماره {{ task.sequence }}
+            از دستورکار {{ task.work_order.work_order_number }}
+        </div>
+    </div>
+
+    <div>
+        <span class="eam-status">
+            {{ task.get_status_display }}
+        </span>
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- اطلاعات دستورکار -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>اطلاعات دستورکار</h2>
+    </div>
+
+    <div class="eam-detail-grid">
+
+        <div>
+            <div class="eam-detail-label">
+                شماره دستورکار
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.work_order.work_order_number }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                عنوان دستورکار
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.work_order.title }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                سایت
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.work_order.site }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                تجهیز
+            </div>
+
+            <div class="eam-detail-value">
+                {% if task.work_order.equipment %}
+                    {{ task.work_order.equipment }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                نوع کار
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.work_order.get_work_type_display }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                اولویت
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.work_order.get_priority_display }}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- اطلاعات فعالیت -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>اطلاعات فعالیت</h2>
+    </div>
+
+    <div class="eam-detail-grid">
+
+        <div>
+            <div class="eam-detail-label">
+                ترتیب فعالیت
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.sequence }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                تکنسین مسئول
+            </div>
+
+            <div class="eam-detail-value">
+                {% if task.assigned_to %}
+                    {{ task.assigned_to }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                مدت برنامه‌ریزی‌شده
+            </div>
+
+            <div class="eam-detail-value">
+                {% if task.planned_duration_minutes %}
+                    {{ task.planned_duration_minutes }} دقیقه
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                وضعیت
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.get_status_display }}
+            </div>
+        </div>
+
+    </div>
+
+
+    {% if task.description %}
+
+        <div class="eam-detail-description">
+
+            <div class="eam-detail-label">
+                شرح فعالیت
+            </div>
+
+            <div class="eam-detail-value">
+                {{ task.description|linebreaksbr }}
+            </div>
+
+        </div>
+
+    {% endif %}
+
+</div>
+<!--========================-->
+<!--تخصیص تکنسین-->
+<div class="eam-card">
+    <div class="eam-card-header">
+        <h3>تخصیص نیروی اجرایی</h3>
+    </div>
+
+    <div class="eam-card-body">
+
+        <div class="eam-detail-row">
+            <span class="eam-detail-label">تکنسین فعلی</span>
+            <strong>
+                {{ task.assigned_to|default:"تخصیص داده نشده" }}
+            </strong>
+        </div>
+
+        {% if task.status == "NOT_STARTED" or task.status == "PAUSED" %}
+            <form method="post"
+                  action="{% url 'maintenance:task_assign' task.pk %}">
+                {% csrf_token %}
+
+                <div class="eam-form-group">
+                    <label for="id_assignee">انتخاب تکنسین</label>
+
+                    <select name="assignee"
+                            id="id_assignee"
+                            class="eam-form-control"
+                            required>
+                        <option value="">انتخاب کنید</option>
+
+                        {% for technician in technicians %}
+                            <option value="{{ technician.pk }}"
+                                {% if task.assigned_to_id == technician.pk %}
+                                    selected
+                                {% endif %}>
+                                {{ technician.get_full_name|default:technician.username }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="eam-form-group">
+                    <label for="id_assignment_comment">
+                        توضیحات تخصیص
+                    </label>
+
+                    <textarea name="comment"
+                              id="id_assignment_comment"
+                              class="eam-form-control"
+                              rows="2"></textarea>
+                </div>
+
+                <button type="submit" class="eam-btn eam-btn-primary">
+                    تخصیص فعالیت
+                </button>
+            </form>
+        {% endif %}
+
+    </div>
+</div>
+<!-- ========================= -->
+<!-- عملیات اجرا -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>عملیات اجرا</h2>
+    </div>
+
+
+    <div class="eam-form-actions">
+
+        {% if task.status == "NOT_STARTED" or task.status == "PAUSED" %}
+        <div class="eam-card">
+            <div class="eam-card-header">
+                <h3>صرف‌نظر از فعالیت</h3>
+            </div>
+
+            <div class="eam-card-body">
+                <form method="post"
+                    action="{% url 'maintenance:task_skip' task.pk %}">
+                    {% csrf_token %}
+
+                    <div class="eam-form-group">
+                        <label for="id_skip_reason">
+                            دلیل صرف‌نظر از فعالیت
+                        </label>
+
+                        <textarea name="reason"
+                                id="id_skip_reason"
+                                class="eam-form-control"
+                                rows="3"
+                                required></textarea>
+                    </div>
+
+                    <button type="submit" class="eam-btn eam-btn-danger">
+                        صرف‌نظر از فعالیت
+                    </button>
+                </form>
+            </div>
+        </div>
+    {% endif %}    
+
+
+        {% if task.status == "NOT_STARTED" %}
+
+            <form
+                method="post"
+                action="{% url 'maintenance:task_start' task.pk %}"
+            >
+                {% csrf_token %}
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-primary"
+                >
+                    شروع فعالیت
+                </button>
+            </form>
+
+
+        {% elif task.status == "IN_PROGRESS" %}
+
+            <form
+                method="post"
+                action="{% url 'maintenance:task_pause' task.pk %}"
+            >
+                {% csrf_token %}
+
+                <label for="pause_reason_code">
+                    علت توقف موقت
+                </label>
+
+                <select
+                    name="pause_reason_code"
+                    id="pause_reason_code"
+                >
+                    <option value="">
+                        انتخاب علت
+                    </option>
+
+                    {% for value, label in pause_reasons %}
+                        <option value="{{ value }}">
+                            {{ label }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-secondary"
+                >
+                    توقف موقت
+                </button>
+
+            </form>
+
+
+        {% elif task.status == "PAUSED" %}
+
+            <form
+                method="post"
+                action="{% url 'maintenance:task_resume' task.pk %}"
+            >
+                {% csrf_token %}
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-primary"
+                >
+                    ادامه فعالیت
+                </button>
+
+            </form>
+
+        {% endif %}
+
+
+        {% if task.status == "IN_PROGRESS" or task.status == "PAUSED" %}
+
+            <form
+                method="post"
+                action="{% url 'maintenance:task_complete' task.pk %}"
+            >
+                {% csrf_token %}
+
+                <label for="completion_note">
+                    یادداشت تکمیل فعالیت
+                </label>
+
+                <textarea
+                    name="completion_note"
+                    id="completion_note"
+                    rows="3"
+                    placeholder="شرح کار انجام‌شده یا نکات تکمیل فعالیت..."
+                ></textarea>
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-primary"
+                >
+                    تکمیل فعالیت
+                </button>
+
+            </form>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- زمان اجرای فعالیت -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>زمان اجرای فعالیت</h2>
+    </div>
+
+    <div class="eam-detail-grid">
+
+        <div>
+            <div class="eam-detail-label">
+                شروع واقعی
+            </div>
+
+            <div class="eam-detail-value">
+                {% if task.actual_start %}
+                    {{ task.actual_start|date:"Y/m/d H:i" }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                پایان واقعی
+            </div>
+
+            <div class="eam-detail-value">
+                {% if task.actual_end %}
+                    {{ task.actual_end|date:"Y/m/d H:i" }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="eam-detail-label">
+                زمان تکمیل
+            </div>
+
+            <div class="eam-detail-value">
+                {% if task.completed_at %}
+                    {{ task.completed_at|date:"Y/m/d H:i" }}
+                {% else %}
+                    -
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- قطعات زمانی -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>قطعات زمانی فعالیت</h2>
+    </div>
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+                <tr>
+                    <th>نوع</th>
+                    <th>شروع</th>
+                    <th>پایان</th>
+                    <th>علت توقف</th>
+                    <th>توضیحات</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for segment in task.time_segments.all %}
+
+                    <tr>
+
+                        <td>
+                            {{ segment.get_segment_type_display }}
+                        </td>
+
+                        <td>
+                            {% if segment.started_at %}
+                                {{ segment.started_at|date:"Y/m/d H:i" }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if segment.ended_at %}
+                                {{ segment.ended_at|date:"Y/m/d H:i" }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if segment.reason_code %}
+                                {{ segment.reason_code }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if segment.note %}
+                                {{ segment.note }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="5">
+                            هنوز قطعه زمانی برای این فعالیت ثبت نشده است.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- تاریخچه وضعیت -->
+<!-- ========================= -->
+<div class="eam-card">
+    <div class="eam-card-header">
+        <h3>تاریخچه وضعیت فعالیت</h3>
+    </div>
+
+    <div class="eam-card-body">
+
+        {% if status_timeline %}
+
+            <div class="eam-timeline">
+
+                {% for item in status_timeline %}
+                    <div class="eam-timeline-item">
+
+                        <div class="eam-timeline-marker">
+                            <span></span>
+                        </div>
+
+                        <div class="eam-timeline-content">
+
+                            <div class="eam-timeline-heading">
+                                <strong>{{ item.to_status }}</strong>
+
+                                <span class="eam-timeline-date">
+                                    {{ item.created_at|date:"Y/m/d H:i" }}
+                                </span>
+                            </div>
+
+                            <div class="eam-timeline-transition">
+                                {% if item.from_status %}
+                                    {{ item.from_status }}
+                                    <span>←</span>
+                                {% endif %}
+                                {{ item.to_status }}
+                            </div>
+
+                            <div class="eam-timeline-meta">
+                                کاربر:
+                                {{ item.changed_by|default:"سیستم" }}
+                            </div>
+
+                            {% if item.comment %}
+                                <div class="eam-timeline-comment">
+                                    {{ item.comment }}
+                                </div>
+                            {% endif %}
+
+                        </div>
+                    </div>
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+
+            <div class="eam-empty-state">
+                هنوز تاریخچه‌ای برای این فعالیت ثبت نشده است.
+            </div>
+
+        {% endif %}
+
+    </div>
+</div>
+
+<!-- ========================= -->
+<!-- تاریخچه تخصیص -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>تاریخچه تخصیص فعالیت</h2>
+    </div>
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+                <tr>
+                    <th>تکنسین قبلی</th>
+                    <th>تکنسین جدید</th>
+                    <th>تخصیص توسط</th>
+                    <th>توضیحات</th>
+                    <th>تاریخ</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for history in task.assignment_history.all %}
+
+                    <tr>
+
+                        <td>
+                            {% if history.previous_assignee %}
+                                {{ history.previous_assignee }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if history.new_assignee %}
+                                {{ history.new_assignee }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ history.assigned_by }}
+                        </td>
+
+                        <td>
+                            {% if history.comment %}
+                                {{ history.comment|linebreaksbr }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ history.created_at|date:"Y/m/d H:i" }}
+                        </td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="5">
+                            تاریخچه تخصیصی برای این فعالیت ثبت نشده است.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- گزارش اجرای تعمیرات -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>گزارش اجرای تعمیرات</h2>
+         <a
+            href="{% url 'maintenance:task_execution_report_create' task.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + ثبت گزارش اجرا
+        </a>
+    </div>
+
+    {% for report in task.execution_reports.all %}
+
+        <div class="eam-report-block">
+
+            <div class="eam-detail-grid">
+
+                <div>
+                    <div class="eam-detail-label">
+                        شماره گزارش
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {{ report.report_number }}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        گزارش‌دهنده
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {{ report.reported_by }}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        تاریخ ثبت
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {{ report.created_at|date:"Y/m/d H:i" }}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        وضعیت تجهیز پس از تعمیر
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {% if report.equipment_condition_after %}
+                            {{ report.equipment_condition_after }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+
+
+            <div class="eam-detail-description">
+
+                <div class="eam-detail-label">
+                    کار انجام‌شده
+                </div>
+
+                <div class="eam-detail-value">
+                    {{ report.work_performed|linebreaksbr }}
+                </div>
+
+            </div>
+
+
+            {% if report.findings %}
+
+                <div class="eam-detail-description">
+
+                    <div class="eam-detail-label">
+                        یافته‌ها
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {{ report.findings|linebreaksbr }}
+                    </div>
+
+                </div>
+
+            {% endif %}
+
+
+            <div class="eam-detail-grid">
+
+                <div>
+                    <div class="eam-detail-label">
+                        حالت خرابی
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {% if report.failure_mode %}
+                            {{ report.failure_mode }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        مکانیزم خرابی
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {% if report.failure_mechanism %}
+                            {{ report.failure_mechanism }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        علت خرابی
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {% if report.failure_cause %}
+                            {{ report.failure_cause }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        اثر خرابی
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {% if report.failure_effect %}
+                            {{ report.failure_effect }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
+
+
+                <div>
+                    <div class="eam-detail-label">
+                        اقدام تعمیراتی
+                    </div>
+
+                    <div class="eam-detail-value">
+                        {% if report.maintenance_action %}
+                            {{ report.maintenance_action }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    {% empty %}
+
+        <div class="eam-empty-state">
+            هنوز گزارش اجرای تعمیرات برای این فعالیت ثبت نشده است.
+        </div>
+
+    {% endfor %}
+
+</div>
+<!-- ========================= -->
+<!-- گزارش اجرای تعمیرات -->
+<!-- ========================= -->
+<div class="eam-card">
+
+    <div class="eam-card-header eam-card-header-actions">
+        <h2>کارکرد نفرات</h2>
+
+        <a
+            href="{% url 'maintenance:task_labor_entry_create' task.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + ثبت کارکرد
+        </a>
+    </div>
+
+    {% if labor_entries %}
+        {% for entry in labor_entries %}
+
+            <div class="eam-report-block">
+
+                <div class="eam-detail-grid">
+
+                    <div>
+                        <div class="eam-detail-label">
+                            نفر
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.user.get_full_name|default:entry.user.username }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            مدت کار
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.hours }} ساعت
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            نرخ ساعتی
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.hourly_rate }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            هزینه
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.total_cost }}
+                        </div>
+                    </div>
+
+                </div>
+
+                {% if entry.start_time or entry.end_time %}
+                    <div class="eam-detail-grid">
+
+                        <div>
+                            <div class="eam-detail-label">
+                                شروع
+                            </div>
+
+                            <div class="eam-detail-value">
+                                {{ entry.start_time|default:"-" }}
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="eam-detail-label">
+                                پایان
+                            </div>
+
+                            <div class="eam-detail-value">
+                                {{ entry.end_time|default:"-" }}
+                            </div>
+                        </div>
+
+                    </div>
+                {% endif %}
+
+                {% if entry.description %}
+                    <div class="eam-detail-description">
+                        <div class="eam-detail-label">
+                            توضیحات
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.description }}
+                        </div>
+                    </div>
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+    {% else %}
+
+        <div class="eam-empty-state">
+            هنوز کارکردی برای این فعالیت ثبت نشده است.
+        </div>
+
+    {% endif %}
+
+</div>
+
+<!-- ========================= -->
+<!--  مجموع هزینه Labor -->
+<!-- ========================= -->
+<div class="eam-detail-grid">
+
+    <div>
+        <div class="eam-detail-label">
+            مجموع هزینه نیروی انسانی
+        </div>
+
+        <div class="eam-detail-value">
+            {{ labor_total_cost }}
+        </div>
+    </div>
+
+    <div>
+        <div class="eam-detail-label">
+            مجموع ساعات کار
+        </div>
+
+        <div class="eam-detail-value">
+            {{ labor_total_hours }}
+            ساعت
+        </div>
+    </div>
+
+</div>
+
+<!-- ========================= -->
+<!-- نیروی انسانی -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>نیروی انسانی</h2>
+    </div>
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+                <tr>
+                    <th>کاربر</th>
+                    <th>شروع</th>
+                    <th>پایان</th>
+                    <th>ساعات کار</th>
+                    <th>نرخ ساعتی</th>
+                    <th>هزینه</th>
+                    <th>توضیحات</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for entry in task.labor_entries.all %}
+
+                    <tr>
+
+                        <td>
+                            {{ entry.user }}
+                        </td>
+
+                        <td>
+                            {% if entry.start_time %}
+                                {{ entry.start_time|date:"Y/m/d H:i" }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if entry.end_time %}
+                                {{ entry.end_time|date:"Y/m/d H:i" }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {% if entry.hours is not None %}
+                                {{ entry.hours }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ entry.hourly_rate }}
+                        </td>
+
+                        <td>
+                            {{ entry.total_cost }}
+                        </td>
+
+                        <td>
+                            {% if entry.description %}
+                                {{ entry.description|linebreaksbr }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+
+                    </tr>
+
+                {% empty %}
+
+                    <tr>
+                        <td colspan="7">
+                            هزینه یا ثبت نیروی انسانی برای این فعالیت وجود ندارد.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+
+<!-- ========================= -->
+<!-- مواد و قطعات -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header eam-card-header-actions">
+
+        <h2>مواد و قطعات مصرف‌شده</h2>
+
+        <a
+            href="{% url 'maintenance:task_material_entry_create' task.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + ثبت مصرف
+        </a>
+
+    </div>
+
+    {% if material_entries %}
+
+        <div class="eam-detail-grid">
+
+            <div>
+                <div class="eam-detail-label">
+                    مجموع هزینه مواد
+                </div>
+
+                <div class="eam-detail-value">
+                    {{ material_total_cost }}
+                </div>
+            </div>
+
+        </div>
+
+        {% for entry in material_entries %}
+
+            <div class="eam-report-block">
+
+                <div class="eam-detail-grid">
+
+                    <div>
+                        <div class="eam-detail-label">
+                            کد ماده / قطعه
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.material_code }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            نام ماده / قطعه
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.material_name }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            مقدار
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.quantity }}
+                            {{ entry.unit }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            قیمت واحد
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.unit_cost }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            هزینه کل
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.total_cost }}
+                        </div>
+                    </div>
+
+                </div>
+
+                {% if entry.description %}
+                    <div class="eam-detail-description">
+
+                        <div class="eam-detail-label">
+                            توضیحات
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.description }}
+                        </div>
+
+                    </div>
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="eam-empty-state">
+            هنوز ماده یا قطعه‌ای برای این فعالیت ثبت نشده است.
+        </div>
+
+    {% endif %}
+
+</div>
+
+<!-- ========================= -->
+<!-- ابزار -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header eam-card-header-actions">
+        <h2>ابزارهای مورد استفاده</h2>
+
+        <a
+            href="{% url 'maintenance:task_tool_entry_create' task.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + ثبت ابزار
+        </a>
+    </div>
+
+    {% if tool_entries %}
+
+        {% for entry in tool_entries %}
+
+            <div class="eam-report-block">
+
+                <div class="eam-detail-grid">
+
+                    <div>
+                        <div class="eam-detail-label">
+                            کد ابزار
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.tool_code }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            نام ابزار
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.tool_name }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            تعداد
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.quantity }}
+                            {{ entry.unit }}
+                        </div>
+                    </div>
+
+                </div>
+
+                {% if entry.description %}
+                    <div class="eam-detail-description">
+
+                        <div class="eam-detail-label">
+                            توضیحات
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.description }}
+                        </div>
+
+                    </div>
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="eam-empty-state">
+            هنوز ابزاری برای این فعالیت ثبت نشده است.
+        </div>
+
+    {% endif %}
+
+</div>
+
+
+<!-- ========================= -->
+<!-- خدمات پیمانکاری -->
+<!-- ========================= -->
+
+<div class="eam-card">
+
+    <div class="eam-card-header eam-card-header-actions">
+
+        <h2>خدمات خارجی</h2>
+
+        <a
+            href="{% url 'maintenance:task_external_service_entry_create' task.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + ثبت خدمت
+        </a>
+
+    </div>
+
+    {% if external_service_entries %}
+
+        <div class="eam-detail-grid">
+
+            <div>
+                <div class="eam-detail-label">
+                    مجموع هزینه خدمات
+                </div>
+
+                <div class="eam-detail-value">
+                    {{ external_service_total_cost }}
+                </div>
+            </div>
+
+        </div>
+
+        {% for entry in external_service_entries %}
+
+            <div class="eam-report-block">
+
+                <div class="eam-detail-grid">
+
+                    <div>
+                        <div class="eam-detail-label">
+                            ارائه‌دهنده خدمت
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.service_provider }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            شرح خدمت
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.service_description }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            مقدار
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.quantity }}
+                            {{ entry.unit }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            هزینه واحد
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.unit_cost }}
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="eam-detail-label">
+                            هزینه کل
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.total_cost }}
+                        </div>
+                    </div>
+
+                    {% if entry.reference_number %}
+                        <div>
+                            <div class="eam-detail-label">
+                                شماره مرجع
+                            </div>
+
+                            <div class="eam-detail-value">
+                                {{ entry.reference_number }}
+                            </div>
+                        </div>
+                    {% endif %}
+
+                </div>
+
+                {% if entry.description %}
+                    <div class="eam-detail-description">
+
+                        <div class="eam-detail-label">
+                            توضیحات
+                        </div>
+
+                        <div class="eam-detail-value">
+                            {{ entry.description }}
+                        </div>
+
+                    </div>
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+    {% else %}
+
+        <div class="eam-empty-state">
+            هنوز خدمت خارجی برای این فعالیت ثبت نشده است.
+        </div>
+
+    {% endif %}
+
+</div>
+
+
+<!-- ========================= -->
+<!-- یادداشت تکمیل -->
+<!-- ========================= -->
+
+{% if task.completion_note %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>یادداشت تکمیل فعالیت</h2>
+    </div>
+
+    <div class="eam-detail-description">
+        {{ task.completion_note|linebreaksbr }}
+    </div>
+
+</div>
+
+{% endif %}
+
+
+<!-- ========================= -->
+<!-- بازگشت -->
+<!-- ========================= -->
+
+<div class="eam-form-actions">
+
+    <a
+        href="{% url 'work_management:work_task_list' %}"
+        class="eam-button eam-button-secondary"
+    >
+        بازگشت به فعالیت‌ها
+    </a>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {{ pm_plan.code }} - PM Plan
+{% endblock %}
+{% block breadcrumb %}
+    نگهداری و تعمیرات / برنامه‌های PM / جزئیات
+{% endblock %}
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            {{ pm_plan.name }}
+        </h1>
+
+        <div class="eam-page-subtitle">
+            {{ pm_plan.code }}
+        </div>
+    </div>
+
+    <div>
+
+        <a
+            href="{% url 'preventive_maintenance:pm_plan_version_create' pm_plan.pk %}"
+            class="eam-button"
+        >
+            + Create New Version
+        </a>
+
+        <a
+            href="{% url 'preventive_maintenance:pm_plan_list' %}"
+            class="eam-button eam-button-secondary"
+        >
+            ← Back to Plans
+        </a>
+
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <h2 class="eam-card-title">
+        Basic Information
+    </h2>
+
+    <div class="info-grid">
+
+        <div>
+            <div class="label">Code</div>
+
+            <div class="value">
+                {{ pm_plan.code }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="label">Name</div>
+
+            <div class="value">
+                {{ pm_plan.name }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="label">Site</div>
+
+            <div class="value">
+                {{ pm_plan.site.name }}
+            </div>
+        </div>
+
+
+        <div>
+            <div class="label">Status</div>
+
+            <div class="value">
+
+                {% if pm_plan.is_active %}
+
+                    <span class="eam-status">
+                        Active
+                    </span>
+
+                {% else %}
+
+                    <span class="eam-status">
+                        Inactive
+                    </span>
+
+                {% endif %}
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+
+{% if activation_errors %}
+
+<div class="eam-card">
+
+    <h3 class="eam-card-title">
+        Activation Error
+    </h3>
+
+    <ul>
+        {% for error in activation_errors %}
+            <li>{{ error }}</li>
+        {% endfor %}
+    </ul>
+
+</div>
+
+{% endif %}
+
+
+<div class="eam-card">
+
+    <h2 class="eam-card-title">
+        PM Plan Versions
+    </h2>
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+                    <th>Version</th>
+                    <th>Job Plan Revision</th>
+                    <th>Status</th>
+                    <th>Effective From</th>
+                    <th>Effective To</th>
+                    <th>Actions</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for version in versions %}
+
+                <tr>
+
+                    <td>
+                        {{ version.version_number }}
+                    </td>
+
+
+                    <td>
+                        Revision {{ version.job_plan_revision.revision_number }}
+                    </td>
+
+
+                    <td>
+
+                        {% if version.status == "ACTIVE" %}
+
+                            <span class="eam-status">
+                                Active
+                            </span>
+
+                        {% elif version.status == "DRAFT" %}
+
+                            <span class="eam-status">
+                                Draft
+                            </span>
+
+                        {% elif version.status == "SUPERSEDED" %}
+
+                            <span class="eam-status">
+                                Superseded
+                            </span>
+
+                        {% elif version.status == "ON_HOLD" %}
+
+                            <span class="eam-status">
+                                On Hold
+                            </span>
+
+                        {% else %}
+
+                            {{ version.status }}
+
+                        {% endif %}
+
+                    </td>
+
+
+                    <td>
+                        {{ version.effective_from|default:"-" }}
+                    </td>
+
+
+                    <td>
+                        {{ version.effective_to|default:"-" }}
+                    </td>
+
+
+                    <td>
+
+                        {% if version.status == "DRAFT" %}
+
+                            <form
+                                method="post"
+                                action="{% url 'preventive_maintenance:pm_plan_version_activate' pm_plan.pk version.pk %}"
+                                style="display: inline;"
+                            >
+
+                                {% csrf_token %}
+
+                                <button
+                                    type="submit"
+                                    class="eam-button"
+                                >
+                                    Activate
+                                </button>
+
+                            </form>
+
+
+                        {% elif version.status == "ACTIVE" %}
+
+                            <form
+                                method="post"
+                                action="{% url 'preventive_maintenance:pm_plan_version_on_hold' pm_plan.pk version.pk %}"
+                                style="display: inline;"
+                            >
+
+                                {% csrf_token %}
+
+                                <button
+                                    type="submit"
+                                    class="eam-button eam-button-secondary"
+                                >
+                                    Put On Hold
+                                </button>
+
+                            </form>
+
+
+                        {% elif version.status == "ON_HOLD" %}
+
+                            <form
+                                method="post"
+                                action="{% url 'preventive_maintenance:pm_plan_version_resume' pm_plan.pk version.pk %}"
+                                style="display: inline;"
+                            >
+
+                                {% csrf_token %}
+
+                                <button
+                                    type="submit"
+                                    class="eam-button"
+                                >
+                                    Resume
+                                </button>
+
+                            </form>
+
+
+                        {% else %}
+
+                            -
+
+                        {% endif %}
+
+                    </td>
+
+                </tr>
+
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+                        No versions found.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

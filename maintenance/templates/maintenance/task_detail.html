@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ task.title }}</title>
+</head>
+
+<body>
+
+<h1>{{ task.title }}</h1>
+
+<p>
+    <strong>دستورکار:</strong>
+    <a href="{% url 'maintenance:work_order_detail' task.work_order.pk %}">
+        {{ task.work_order.work_order_number }}
+    </a>
+</p>
+
+<p>
+    <strong>سایت:</strong>
+    {{ task.work_order.site.name }}
+</p>
+
+<p>
+    <strong>تکنسین:</strong>
+
+    {% if task.assigned_to %}
+        {{ task.assigned_to.username }}
+    {% else %}
+        تخصیص داده نشده
+    {% endif %}
+</p>
+
+<p>
+    <strong>وضعیت:</strong>
+    {{ task.get_status_display }}
+</p>
+
+<p>
+    <strong>زمان برنامه‌ریزی‌شده:</strong>
+    {{ task.planned_duration_minutes|default:"-" }}
+    دقیقه
+</p>
+
+<hr>
+
+{% if messages %}
+    {% for message in messages %}
+        <div>
+            {{ message }}
+        </div>
+    {% endfor %}
+{% endif %}
+
+<h2>عملیات</h2>
+
+{% if task.status == "NOT_STARTED" %}
+
+<form method="post" action="{% url 'maintenance:task_start' task.pk %}">
+    {% csrf_token %}
+    <button type="submit">
+        شروع فعالیت
+    </button>
+</form>
+
+{% elif task.status == "IN_PROGRESS" %}
+
+<form method="post" action="{% url 'maintenance:task_pause' task.pk %}">
+    {% csrf_token %}
+
+    <label>
+        علت توقف:
+    </label>
+
+    <select name="pause_reason_code" required>
+        <option value="">انتخاب کنید</option>
+
+        {% for value, label in pause_reasons %}
+            <option value="{{ value }}">
+                {{ label }}
+            </option>
+        {% endfor %}
+    </select>
+
+    <button type="submit">
+        توقف فعالیت
+    </button>
+</form>
+
+<br>
+
+<form method="post" action="{% url 'maintenance:task_complete' task.pk %}">
+    {% csrf_token %}
+
+    <label>
+        توضیح تکمیل:
+    </label>
+
+    <textarea name="completion_note"></textarea>
+
+    <button type="submit">
+        تکمیل فعالیت
+    </button>
+</form>
+
+{% elif task.status == "PAUSED" %}
+
+<form method="post" action="{% url 'maintenance:task_resume' task.pk %}">
+    {% csrf_token %}
+
+    <button type="submit">
+        ادامه فعالیت
+    </button>
+</form>
+
+{% elif task.status == "COMPLETED" %}
+
+<p>
+    این فعالیت تکمیل شده است.
+</p>
+
+{% endif %}
+
+<hr>
+
+<h2>بازه‌های زمانی</h2>
+
+<table border="1" cellpadding="8">
+    <thead>
+        <tr>
+            <th>نوع</th>
+            <th>شروع</th>
+            <th>پایان</th>
+            <th>علت توقف</th>
+        </tr>
+    </thead>
+
+    <tbody>
+    {% for segment in task.time_segments.all %}
+        <tr>
+            <td>{{ segment.get_segment_type_display }}</td>
+            <td>{{ segment.started_at }}</td>
+            <td>{{ segment.ended_at|default:"باز" }}</td>
+            <td>{{ segment.get_reason_code_display|default:"-" }}</td>
+        </tr>
+    {% empty %}
+        <tr>
+            <td colspan="4">
+                هنوز بازه زمانی ثبت نشده است.
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+</body>
+</html>

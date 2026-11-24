@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}
+    فعالیت‌های تعمیراتی | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / فعالیت‌های تعمیراتی
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            فعالیت‌های تعمیراتی
+        </h1>
+
+        <div class="eam-page-subtitle">
+            فعالیت‌های باز دستورکارها
+        </div>
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+                    <th>ترتیب</th>
+                    <th>عنوان فعالیت</th>
+                    <th>دستورکار</th>
+                    <th>تکنسین مسئول</th>
+                    <th>وضعیت</th>
+                    <th>مدت برنامه‌ریزی‌شده</th>
+                    <th>شروع واقعی</th>
+                    <th>پایان واقعی</th>
+                    <th>عملیات</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                {% for task in tasks %}
+
+                <tr>
+
+                    <td>
+                        {{ task.sequence }}
+                    </td>
+
+                    <td>
+                        {{ task.title }}
+                    </td>
+
+                    <td>
+                        {{ task.work_order.work_order_number }}
+                    </td>
+
+                    <td>
+                        {% if task.assigned_to %}
+                            {{ task.assigned_to }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="eam-status">
+                            {{ task.get_status_display }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if task.planned_duration_minutes %}
+                            {{ task.planned_duration_minutes }} دقیقه
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if task.actual_start %}
+                            {{ task.actual_start|date:"Y/m/d H:i" }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if task.actual_end %}
+                            {{ task.actual_end|date:"Y/m/d H:i" }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <a
+                            href="{% url 'maintenance:task_detail' task.pk %}"
+                            class="eam-button eam-button-secondary"
+                        >
+                            مشاهده
+                        </a>
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="9">
+                        هیچ فعالیت تعمیراتی بازی وجود ندارد.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

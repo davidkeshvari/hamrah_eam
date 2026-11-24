@@ -1,0 +1,320 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+    Work Orders | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / دستورکارها
+{% endblock %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            دستورکارها
+        </h1>
+
+        <div class="eam-page-subtitle">
+            مدیریت و پیگیری دستورکارهای تعمیراتی
+        </div>
+    </div>
+
+    <div class="eam-page-actions">
+
+        <a
+            href="{% url 'work_management:work_order_create' %}"
+            class="eam-button eam-button-primary"
+        >
+            + ایجاد دستورکار
+        </a>
+
+        <button
+            type="button"
+            class="eam-button eam-button-secondary"
+            onclick="window.location.reload()"
+        >
+            تازه‌سازی
+        </button>
+
+    </div>
+
+</div>
+
+
+<!-- Summary -->
+<div class="eam-summary-grid">
+
+    <div class="eam-summary-card">
+        <div class="eam-summary-label">
+            تعداد کل دستورکارهای نمایش‌داده‌شده
+        </div>
+
+        <div class="eam-summary-value" id="work-order-total">
+            {{ work_orders.count }}
+        </div>
+    </div>
+
+</div>
+
+
+<!-- Work Order List -->
+<div class="eam-card">
+
+    <!-- Toolbar -->
+    <div class="eam-list-toolbar">
+
+        <div class="eam-list-toolbar-title">
+            فهرست دستورکارها
+        </div>
+
+        <div class="eam-list-toolbar-actions">
+
+            <!-- Status Filter -->
+            <select
+                id="work-order-status-filter"
+                class="eam-form-control"
+                aria-label="فیلتر وضعیت دستورکار"
+            >
+                <option value="">همه وضعیت‌ها</option>
+                <option value="DRAFT">پیش‌نویس</option>
+                <option value="PLANNED">برنامه‌ریزی‌شده</option>
+                <option value="RELEASED">آزادشده</option>
+                <option value="IN_PROGRESS">در حال اجرا</option>
+                <option value="ON_HOLD">متوقف‌شده</option>
+                <option value="COMPLETED">تکمیل‌شده</option>
+                <option value="CLOSED">بسته‌شده</option>
+                <option value="CANCELLED">لغوشده</option>
+            </select>
+
+            <!-- Search -->
+            <div class="eam-search-box">
+                <input
+                    type="search"
+                    id="work-order-search"
+                    placeholder="جستجو در دستورکارها..."
+                    aria-label="جستجو در دستورکارها"
+                >
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Table -->
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table" id="work-order-table">
+
+            <thead>
+                <tr>
+                    <th>شماره دستورکار</th>
+                    <th>عنوان</th>
+                    <th>نوع کار</th>
+                    <th>اولویت</th>
+                    <th>سایت</th>
+                    <th>تجهیز</th>
+                    <th>وضعیت</th>
+                    <th>شروع برنامه‌ریزی‌شده</th>
+                    <th>تعداد فعالیت‌ها</th>
+                    <th>عملیات</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for work_order in work_orders %}
+
+                <tr
+                    data-work-order-row
+                    data-status="{{ work_order.status }}"
+                >
+
+                    <td class="eam-table-code">
+                        {{ work_order.work_order_number }}
+                    </td>
+
+                    <td>
+                        {{ work_order.title }}
+                    </td>
+
+                    <td>
+                        {{ work_order.get_work_type_display }}
+                    </td>
+
+                    <td>
+                        {{ work_order.get_priority_display }}
+                    </td>
+
+                    <td>
+                        {{ work_order.site.name }}
+                    </td>
+
+                    <td>
+                        {% if work_order.equipment %}
+                            {{ work_order.equipment }}
+                        {% else %}
+                            <span class="eam-text-muted">-</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="eam-status">
+                            {{ work_order.get_status_display }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if work_order.planned_start %}
+                            {{ work_order.planned_start|date:"Y/m/d H:i" }}
+                        {% else %}
+                            <span class="eam-text-muted">-</span>
+                        {% endif %}
+                    </td>
+
+                    <td class="eam-text-center">
+                        {{ work_order.tasks.count }}
+                    </td>
+
+                    <td>
+                        <a
+                            href="{% url 'work_management:work_order_detail' work_order.pk %}"
+                            class="eam-button eam-button-secondary eam-button-small"
+                        >
+                            مشاهده جزئیات
+                        </a>
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+                    <td colspan="10">
+                        <div class="eam-empty-state">
+                            <div class="eam-empty-state-title">
+                                دستورکاری برای نمایش وجود ندارد
+                            </div>
+
+                            <div class="eam-empty-state-description">
+                                هنوز هیچ دستورکاری ثبت نشده است.
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+                <tr id="work-order-no-results" hidden>
+                    <td colspan="10">
+                        <div class="eam-empty-state">
+                            <div class="eam-empty-state-title">
+                                نتیجه‌ای پیدا نشد
+                            </div>
+
+                            <div class="eam-empty-state-description">
+                                عبارت جستجو یا فیلتر وضعیت را تغییر دهید.
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+
+    <!-- Table Footer -->
+    <div class="eam-table-footer">
+
+        <span>
+            تعداد رکوردهای قابل مشاهده:
+            <strong id="work-order-visible-count">
+                {{ work_orders.count }}
+            </strong>
+            از
+            <strong>{{ work_orders.count }}</strong>
+        </span>
+
+        <span class="eam-text-muted">
+            Hamrah EAM
+        </span>
+
+    </div>
+
+</div>
+
+
+<!-- Search and Status Filter -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const searchInput = document.getElementById("work-order-search");
+    const statusFilter = document.getElementById("work-order-status-filter");
+    const table = document.getElementById("work-order-table");
+    const visibleCount = document.getElementById("work-order-visible-count");
+    const noResults = document.getElementById("work-order-no-results");
+
+    if (!searchInput || !statusFilter || !table || !visibleCount || !noResults) {
+        return;
+    }
+
+    const rows = Array.from(
+        table.querySelectorAll("tbody tr[data-work-order-row]")
+    );
+
+    function normalizeText(value) {
+        return value
+            .toLowerCase()
+            .replace(/ي/g, "ی")
+            .replace(/ك/g, "ک")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function filterRows() {
+
+        const query = normalizeText(searchInput.value);
+        const selectedStatus = statusFilter.value;
+
+        let visible = 0;
+
+        rows.forEach(function (row) {
+
+            const rowText = normalizeText(row.innerText);
+            const rowStatus = row.dataset.status;
+
+            const matchesSearch = rowText.includes(query);
+
+            const matchesStatus =
+                !selectedStatus || rowStatus === selectedStatus;
+
+            const matches = matchesSearch && matchesStatus;
+
+            row.hidden = !matches;
+
+            if (matches) {
+                visible++;
+            }
+
+        });
+
+        visibleCount.textContent = visible;
+
+        noResults.hidden = visible !== 0 || rows.length === 0;
+    }
+
+    searchInput.addEventListener("input", filterRows);
+    statusFilter.addEventListener("change", filterRows);
+
+});
+</script>
+
+{% endblock %}

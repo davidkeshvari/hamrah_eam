@@ -1,13 +1,18 @@
-
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
+from identity.models import UserDepartmentAssignment
 from work_requests.models import WorkRequest
 from work_requests.services import change_work_request_status
 
-from .models import WorkOrder, WorkOrderStatusHistory
-
+from .models import (
+    WorkOrder,
+    WorkOrderStatusHistory,
+    WorkOrderResponsibilityHistory,
+)
+from .rules import WORK_ORDER_TRANSITIONS
 
 REQUEST_TYPE_MAPPING = {
     WorkRequest.RequestType.CORRECTIVE: WorkOrder.WorkType.CORRECTIVE,
@@ -18,35 +23,7 @@ REQUEST_TYPE_MAPPING = {
 }
 
 
-ALLOWED_WORK_ORDER_TRANSITIONS = {
-    WorkOrder.Status.DRAFT: [
-        WorkOrder.Status.PLANNED,
-        WorkOrder.Status.CANCELLED,
-    ],
-    WorkOrder.Status.PLANNED: [
-        WorkOrder.Status.RELEASED,
-        WorkOrder.Status.DRAFT,
-        WorkOrder.Status.CANCELLED,
-    ],
-    WorkOrder.Status.RELEASED: [
-        WorkOrder.Status.IN_PROGRESS,
-        WorkOrder.Status.ON_HOLD,
-        WorkOrder.Status.CANCELLED,
-    ],
-    WorkOrder.Status.IN_PROGRESS: [
-        WorkOrder.Status.ON_HOLD,
-        WorkOrder.Status.COMPLETED,
-    ],
-    WorkOrder.Status.ON_HOLD: [
-        WorkOrder.Status.IN_PROGRESS,
-        WorkOrder.Status.CANCELLED,
-    ],
-    WorkOrder.Status.COMPLETED: [
-        WorkOrder.Status.CLOSED,
-    ],
-    WorkOrder.Status.CLOSED: [],
-    WorkOrder.Status.CANCELLED: [],
-}
+ALLOWED_WORK_ORDER_TRANSITIONS = WORK_ORDER_TRANSITIONS
 
 
 @transaction.atomic
@@ -153,7 +130,7 @@ def change_work_order_status(
     new_status,
     actor=None,
     comment="",
-):
+    ):
     if actor is None:
         raise ValidationError(
             "کاربر تغییر‌دهنده وضعیت دستور کار مشخص نشده است."
@@ -217,3 +194,249 @@ def change_work_order_status(
     )
 
     return work_order
+
+
+class WorkOrderResponsibilityService:
+
+    @staticmethod
+    def get_eligible_supervisors(department):
+        """
+        دریافت سرپرستان فعال و معتبر واحد انتخاب‌شده.
+        """
+        now = timezone.now()
+
+        return (
+            UserDepartmentAssignment.objects
+            .filter(
+                department=department,
+                department__is_active=True,
+                department__site__is_active=True,
+                role=UserDepartmentAssignment.Role.SUPERVISOR,
+                is_active=True,
+                valid_from__lte=now,
+            )
+            .filter(
+                Q(valid_until__isnull=True)
+                | Q(valid_until__gte=now)
+            )
+            .select_related("user", "department")
+            .order_by("user__username")
+        )
+
+    @staticmethod
+    def get_eligible_final_approvers(site):
+        """
+        دریافت مدیران و سرپرستان فعال و معتبر در واحدهای همان سایت.
+        """
+        now = timezone.now()
+
+        return (
+            UserDepartmentAssignment.objects
+            .filter(
+                department__site=site,
+                department__is_active=True,
+                department__site__is_active=True,
+                role__in=[
+                    UserDepartmentAssignment.Role.MANAGER,
+                    UserDepartmentAssignment.Role.SUPERVISOR,
+                ],
+                is_active=True,
+                valid_from__lte=now,
+            )
+            .filter(
+                Q(valid_until__isnull=True)
+                | Q(valid_until__gte=now)
+            )
+            .select_related("user", "department")
+            .order_by("user__username", "department__code")
+        )
+
+    @staticmethod
+    def validate_responsibilities(
+        work_order,
+        *,
+        execution_department=None,
+        maintenance_supervisor=None,
+        final_approver=None,
+    ):
+        errors = {}
+        site = work_order.site
+
+        # بررسی واحد مجری
+        if execution_department is not None:
+
+            if execution_department.site_id != site.id:
+                errors["execution_department"] = (
+                    "واحد مجری باید متعلق به سایت دستورکار باشد."
+                )
+
+            elif not execution_department.is_active:
+                errors["execution_department"] = (
+                    "واحد مجری غیرفعال است."
+                )
+
+            elif not execution_department.site.is_active:
+                errors["execution_department"] = (
+                    "سایت واحد مجری غیرفعال است."
+                )
+
+        # بررسی سرپرست تعمیرات
+        if maintenance_supervisor is not None:
+
+            if execution_department is None:
+                errors["maintenance_supervisor"] = (
+                    "برای تعیین سرپرست تعمیرات، ابتدا واحد مجری را مشخص کنید."
+                )
+
+            else:
+                eligible = (
+                    WorkOrderResponsibilityService
+                    .get_eligible_supervisors(execution_department)
+                    .filter(user_id=maintenance_supervisor.pk)
+                    .exists()
+                )
+
+                if not eligible:
+                    errors["maintenance_supervisor"] = (
+                        "سرپرست انتخاب‌شده عضو فعال و معتبر واحد مجری نیست."
+                    )
+
+        # بررسی تأییدکننده نهایی
+        if final_approver is not None:
+
+            eligible = (
+                WorkOrderResponsibilityService
+                .get_eligible_final_approvers(site)
+                .filter(user_id=final_approver.pk)
+                .exists()
+            )
+
+            if not eligible:
+                errors["final_approver"] = (
+                    "تأییدکننده نهایی باید عضو فعال و معتبر یکی از "
+                    "واحدهای همان سایت با نقش مدیر یا سرپرست باشد."
+                )
+
+        if errors:
+            raise ValidationError(errors)
+
+    @staticmethod
+    @transaction.atomic
+    def assign_responsibilities(
+        work_order,
+        user,
+        *,
+        execution_department,
+        maintenance_supervisor=None,
+        final_approver=None,
+        comment="",
+    ):
+        """
+        تعیین یا تغییر مسئولیت‌های دستورکار و ثبت تاریخچه تغییرات.
+        """
+
+        if user is None:
+            raise ValidationError(
+                "کاربر تغییر‌دهنده مسئولیت‌های دستورکار مشخص نشده است."
+            )
+
+        if execution_department is None:
+            raise ValidationError({
+                "execution_department": "واحد مجری الزامی است."
+            })
+
+        # دریافت سرپرستان واجد شرایط
+        supervisors = list(
+            WorkOrderResponsibilityService
+            .get_eligible_supervisors(execution_department)
+        )
+
+        # انتخاب خودکار فقط در صورت وجود دقیقاً یک سرپرست
+        if maintenance_supervisor is None:
+
+            if len(supervisors) == 1:
+                maintenance_supervisor = supervisors[0].user
+
+            elif len(supervisors) == 0:
+                raise ValidationError({
+                    "maintenance_supervisor": (
+                        "برای واحد مجری انتخاب‌شده هیچ سرپرست فعال "
+                        "و معتبری وجود ندارد."
+                    )
+                })
+
+            else:
+                raise ValidationError({
+                    "maintenance_supervisor": (
+                        "برای واحد مجری چند سرپرست فعال وجود دارد؛ "
+                        "انتخاب سرپرست الزامی است."
+                    )
+                })
+
+        # اعتبارسنجی مسئولیت‌ها
+        WorkOrderResponsibilityService.validate_responsibilities(
+            work_order,
+            execution_department=execution_department,
+            maintenance_supervisor=maintenance_supervisor,
+            final_approver=final_approver,
+        )
+
+        # مقادیر قبلی
+        previous_execution_department = (
+            work_order.execution_department
+        )
+
+        previous_maintenance_supervisor = (
+            work_order.maintenance_supervisor
+        )
+
+        previous_final_approver = (
+            work_order.final_approver
+        )
+
+        # بررسی اینکه آیا تغییری اتفاق افتاده است
+        has_changed = (
+            previous_execution_department != execution_department
+            or previous_maintenance_supervisor != maintenance_supervisor
+            or previous_final_approver != final_approver
+        )
+
+        if not has_changed:
+            return work_order
+
+        # ثبت مقادیر جدید
+        work_order.execution_department = execution_department
+        work_order.maintenance_supervisor = maintenance_supervisor
+        work_order.final_approver = final_approver
+
+        work_order.save(
+            update_fields=[
+                "execution_department",
+                "maintenance_supervisor",
+                "final_approver",
+                "updated_at",
+            ]
+        )
+
+        # ثبت تاریخچه
+        WorkOrderResponsibilityHistory.objects.create(
+            work_order=work_order,
+
+            previous_execution_department=(
+                previous_execution_department
+            ),
+            new_execution_department=execution_department,
+
+            previous_maintenance_supervisor=(
+                previous_maintenance_supervisor
+            ),
+            new_maintenance_supervisor=maintenance_supervisor,
+
+            previous_final_approver=previous_final_approver,
+            new_final_approver=final_approver,
+
+            changed_by=user,
+            comment=comment,
+        )
+
+        return work_order

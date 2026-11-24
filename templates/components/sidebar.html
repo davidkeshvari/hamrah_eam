@@ -1,0 +1,115 @@
+
+<aside class="eam-sidebar">
+
+    <!-- Application Identity -->
+    <div class="eam-logo">
+        <div class="eam-logo-title">
+            Hamrah EAM
+        </div>
+        <div class="eam-logo-subtitle">
+            Enterprise Asset Management
+        </div>
+    </div>
+
+    <!-- Main Navigation -->
+    <nav class="eam-nav" aria-label="منوی اصلی">
+
+        <!-- General -->
+        <div class="eam-nav-section">
+            عمومی
+        </div>
+
+        <span class="eam-nav-item is-disabled"
+              aria-disabled="true"
+              title="داشبورد هنوز پیاده‌سازی نشده است">
+            داشبورد
+        </span>
+
+
+        <!-- Work Management -->
+        <div class="eam-nav-section">
+            مدیریت کار
+            <a href="{% url 'work_management:maintenance_dashboard' %}">
+                داشبورد تعمیرات
+            </a>
+        </div>
+
+        <a
+            href="{% url 'work_management:work_request_list' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_request_list' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:work_request_list' %}aria-current="page"{% endif %}
+        >
+            درخواست‌های کار
+        </a>
+
+        <a
+            href="{% url 'work_management:work_order_list' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_order_list' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:work_order_list' %}aria-current="page"{% endif %}
+        >
+            دستورکارها
+        </a>
+
+        <a
+            href="{% url 'work_management:work_task_list' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_task_list' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:work_task_list' %}aria-current="page"{% endif %}
+        >
+            فعالیت‌های تعمیراتی
+        </a>
+
+
+        <!-- Maintenance Management -->
+        <div class="eam-nav-section">
+            نگهداری و تعمیرات
+        </div>
+
+        <a
+            href="{% url 'preventive_maintenance:pm_plan_list' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'preventive_maintenance:pm_plan_list' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'preventive_maintenance:pm_plan_list' %}aria-current="page"{% endif %}
+        >
+            برنامه‌های PM
+        </a>
+
+        <span class="eam-nav-item is-disabled"
+              aria-disabled="true"
+              title="این بخش هنوز پیاده‌سازی نشده است">
+            برنامه‌ریزی تعمیرات
+        </span>
+
+
+        <!-- Asset Management -->
+        <div class="eam-nav-section">
+            مدیریت دارایی‌ها
+        </div>
+
+        <span class="eam-nav-item is-disabled"
+              aria-disabled="true"
+              title="این بخش هنوز پیاده‌سازی نشده است">
+            تجهیزات
+        </span>
+
+        <span class="eam-nav-item is-disabled"
+              aria-disabled="true"
+              title="این بخش هنوز پیاده‌سازی نشده است">
+            مکان‌ها و موقعیت‌ها
+        </span>
+
+
+        <!-- Reports -->
+        <div class="eam-nav-section">
+            گزارش‌ها
+        </div>
+
+        <a
+            href="{% url 'maintenance:task_performance_report' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'maintenance:task_performance_report' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'maintenance:task_performance_report' %}aria-current="page"{% endif %}
+        >
+            گزارش عملکرد تعمیرات
+        </a>
+
+    </nav>
+
+</aside>

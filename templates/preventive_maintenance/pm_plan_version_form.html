@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}
+    Create PM Plan Version | Hamrah EAM
+{% endblock %}
+% block breadcrumb %}
+    نگهداری و تعمیرات / برنامه‌های PM / ایجاد نسخه
+{% endblock %}
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            Create New PM Plan Version
+        </h1>
+
+        <div class="eam-page-subtitle">
+            {{ pm_plan.code }} - {{ pm_plan.name }}
+        </div>
+    </div>
+
+</div>
+
+
+<div class="eam-card eam-form-card">
+
+    {% if form.non_field_errors %}
+
+        <div class="eam-form-error">
+
+            {{ form.non_field_errors }}
+
+        </div>
+
+    {% endif %}
+
+
+    <form method="post">
+
+        {% csrf_token %}
+
+
+        {% for field in form %}
+
+            <div class="eam-form-field">
+
+                {{ field.label_tag }}
+
+                {{ field }}
+
+                {% if field.errors %}
+                    {{ field.errors }}
+                {% endif %}
+
+            </div>
+
+        {% endfor %}
+
+
+        <div class="eam-form-actions">
+
+            <button
+                type="submit"
+                class="eam-button"
+            >
+                Create Draft Version
+            </button>
+
+
+            <a
+                href="{% url 'preventive_maintenance:pm_plan_detail' pm_plan.pk %}"
+                class="eam-button eam-button-secondary"
+            >
+                Cancel
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

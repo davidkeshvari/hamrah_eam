@@ -1,0 +1,196 @@
+
+/* Hamrah EAM - Django Admin Theme */
+
+:root {
+    --primary: #18324b;
+    --secondary: #294b68;
+    --accent: #3b82a0;
+
+    --primary-fg: #ffffff;
+
+    --header-bg: #172b3e;
+    --header-color: #ffffff;
+
+    --breadcrumbs-bg: #eaf0f5;
+    --breadcrumbs-fg: #334155;
+
+    --link-fg: #245b7a;
+    --link-hover-color: #163d58;
+
+    --button-bg: #245b7a;
+    --default-button-bg: #245b7a;
+
+    --selected-bg: #e8f1f7;
+    --selected-row: #e8f1f7;
+
+    --body-bg: #f3f6f9;
+    --darkened-bg: #edf1f5;
+    --hairline-color: #dce4eb;
+}
+
+/* Main background */
+
+body {
+    background: #f3f6f9;
+}
+
+/* Header */
+
+#header {
+    background: #172b3e;
+    color: #ffffff;
+    padding: 14px 30px;
+    border-bottom: 3px solid #3b82a0;
+}
+
+#branding #site-name {
+    font-size: 21px;
+    font-weight: 700;
+}
+
+#branding #site-name a {
+    color: #ffffff;
+    text-decoration: none;
+}
+
+/* Breadcrumbs */
+
+div.breadcrumbs {
+    background: #eaf0f5;
+    color: #334155;
+    padding: 12px 30px;
+}
+
+/* Content */
+
+#content {
+    padding: 25px 30px;
+}
+
+#content h1 {
+    color: #1e293b;
+    font-weight: 700;
+    margin-bottom: 22px;
+}
+
+/* Modules */
+
+.module {
+    border: 1px solid #e1e8ef;
+    border-radius: 9px;
+    overflow: hidden;
+    box-shadow: 0 2px 7px rgba(15, 23, 42, 0.04);
+    background: #ffffff;
+}
+
+.module h2,
+.module caption {
+    background: #edf2f7;
+    color: #263b50;
+    font-weight: 700;
+}
+
+.module table {
+    background: #ffffff;
+}
+
+/* Tables */
+
+#changelist table,
+#result_list {
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+#result_list thead th {
+    background: #edf2f7;
+    color: #334155;
+}
+
+/* Buttons */
+
+.button,
+input[type=submit],
+input[type=button],
+.submit-row input,
+a.button {
+    border-radius: 6px;
+    font-weight: 600;
+}
+
+.button.default,
+input[type=submit].default,
+.submit-row input.default {
+    background: #245b7a;
+}
+
+.button.default:hover,
+input[type=submit].default:hover {
+    background: #183f59;
+}
+
+/* Forms */
+
+fieldset {
+    border-radius: 8px;
+    border-color: #dce4eb;
+}
+
+input,
+select,
+textarea {
+    border-radius: 5px;
+}
+
+/* Responsive */
+
+@media (max-width: 767px) {
+    #header {
+        padding: 12px 15px;
+    }
+
+    #content {
+        padding: 16px;
+    }
+
+    div.breadcrumbs {
+        padding: 10px 15px;
+    }
+}
+
+/* Language selector */
+
+#user-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.eam-language-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 8px;
+}
+
+.eam-language-form label {
+    color: #ffffff;
+    font-size: 11px;
+}
+
+.eam-language-form select {
+    min-width: 105px;
+    padding: 5px 9px;
+    border: 1px solid #52677a;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #263b50;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.eam-language-form select:focus {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+}

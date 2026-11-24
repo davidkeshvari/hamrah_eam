@@ -1,4 +1,4 @@
-from django.contrib.auth.models import Permission
+
 from django.test import TestCase
 from assets.models import (
     Equipment,
@@ -6,14 +6,30 @@ from assets.models import (
     EquipmentType,
     FunctionalLocation,
 )
+from maintenance.models import (
+    WorkOrderTask,
+    WorkOrderTaskTimeSegment,
+    WorkOrderTaskExecutionReport,    
+    WorkOrderTaskLaborEntry,
+)
+from .models import (
+    WorkOrderTaskMaterialEntry,
+    WorkOrderTaskToolEntry,
+    WorkOrderTaskExternalServiceEntry,
+    )
+    
+from decimal import Decimal
+from taxonomy.models import TaxonomyCode
 from identity.models import User, UserSiteAccess
-from maintenance.models import WorkOrderTask
 from organization.models import Organization, Site
 from work_orders.models import WorkOrder
 from django.core.exceptions import ValidationError
 from maintenance.services import assign_task
-from django.contrib.auth.models import Group
 from maintenance.services import create_work_order_task
+from django.urls import reverse
+from django.contrib.auth.models import Group, Permission
+from django.contrib.auth import get_user_model
+from django.test import TestCase
 
 class WorkOrderTaskTests(TestCase):
 
@@ -320,33 +336,7 @@ class WorkOrderTaskTests(TestCase):
                 actor=None,
             )       
 
-    def test_task_can_be_skipped(self):
-        from maintenance.services import change_task_status
-
-        task = WorkOrderTask.objects.create(
-            work_order=self.work_order,
-            sequence=8,
-            title="فعالیت قابل انجام نیست",
-        )
-
-        result = change_task_status(
-            task_id=task.id,
-            new_status=WorkOrderTask.Status.SKIPPED,
-            actor=self.user,
-            completion_note="به دلیل عدم نیاز انجام نشد.",
-        )
-
-        result.refresh_from_db()
-
-        self.assertEqual(
-            result.status,
-            WorkOrderTask.Status.SKIPPED,
-        )
-        self.assertEqual(
-            result.completion_note,
-            "به دلیل عدم نیاز انجام نشد.",
-        )        
-
+    
     def test_task_cannot_change_to_same_status(self):
         from django.core.exceptions import ValidationError
         from maintenance.services import change_task_status
@@ -369,6 +359,147 @@ class WorkOrderTaskTests(TestCase):
                 new_status=WorkOrderTask.Status.IN_PROGRESS,
                 actor=self.user,
             )
+
+    
+    def test_invalid_task_status_transitions_are_rejected(self):
+        from maintenance.services import change_task_status
+
+        def create_task():
+            last_task = (
+                WorkOrderTask.objects
+                .filter(work_order=self.work_order)
+                .order_by("-sequence")
+                .first()
+            )
+
+            next_sequence = (
+                last_task.sequence + 1
+                if last_task
+                else 1
+            )
+
+            return WorkOrderTask.objects.create(
+                work_order=self.work_order,
+                sequence=next_sequence,
+                title=f"Invalid Transition Test {next_sequence}",
+            )
+
+        task = create_task()
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+        original_status = task.status
+        def assert_invalid_transition(task, target_status):
+            task.refresh_from_db()
+
+            original_status = task.status
+
+            with self.assertRaises(ValidationError):
+                change_task_status(
+                    task_id=task.id,
+                    new_status=target_status,
+                    actor=self.user,
+                )
+
+            task.refresh_from_db()
+
+            self.assertEqual(
+                task.status,
+                original_status,
+            )
+
+        # 1. NOT_STARTED
+        task = create_task()
+
+        assert_invalid_transition(
+            task,
+            WorkOrderTask.Status.PAUSED,
+        )
+        assert_invalid_transition(
+            task,
+            WorkOrderTask.Status.COMPLETED,
+        )
+
+        # 2. IN_PROGRESS
+        task = create_task()
+
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+
+        assert_invalid_transition(
+            task,
+            WorkOrderTask.Status.NOT_STARTED,
+        )
+
+        # 3. PAUSED
+        task = create_task()
+
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.PAUSED,
+            actor=self.user,
+            pause_reason_code="WAITING_FOR_SPARE_PART",
+        )
+
+        assert_invalid_transition(
+            task,
+            WorkOrderTask.Status.NOT_STARTED,
+        )
+        assert_invalid_transition(
+            task,
+            WorkOrderTask.Status.COMPLETED,
+        )
+
+        # 4. COMPLETED
+        task = create_task()
+
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.COMPLETED,
+            actor=self.user,
+        )
+
+        for target_status in [
+            WorkOrderTask.Status.NOT_STARTED,
+            WorkOrderTask.Status.IN_PROGRESS,
+            WorkOrderTask.Status.PAUSED,
+            WorkOrderTask.Status.SKIPPED,
+        ]:
+            assert_invalid_transition(task, target_status)
+
+        # 5. SKIPPED
+        task = create_task()
+
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.SKIPPED,
+            actor=self.user,
+        )
+
+        for target_status in [
+            WorkOrderTask.Status.NOT_STARTED,
+            WorkOrderTask.Status.IN_PROGRESS,
+            WorkOrderTask.Status.PAUSED,
+            WorkOrderTask.Status.COMPLETED,
+        ]:
+            assert_invalid_transition(task, target_status)
 
     
     def test_skipped_task_records_actor_and_time(self):
@@ -1444,7 +1575,121 @@ class WorkOrderTaskTests(TestCase):
             self.assertIsNotNone(segment.ended_at)
             self.assertIsNotNone(segment.ended_by)   
 
-    
+        
+    def test_task_status_history_and_time_segments_remain_consistent(self):
+        from maintenance.services import (
+            create_work_order_task,
+            change_task_status,
+        )
+        from maintenance.models import (
+            WorkOrderTaskStatusHistory,
+            WorkOrderTaskTimeSegment,
+        )
+
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="maintenance",
+                codename="add_workordertask",
+            )
+        )
+
+        task = create_work_order_task(
+            work_order_id=self.work_order.id,
+            title="Status Consistency Test",
+            actor=self.user,
+            sequence=25,
+        )
+
+        def assert_consistency(expected_status, expected_open_segment_type):
+            task.refresh_from_db()
+
+            # 1. بررسی وضعیت فعلی Task
+            self.assertEqual(task.status, expected_status)
+
+            # 2. بررسی آخرین رکورد تاریخچه
+            latest_history = (
+                WorkOrderTaskStatusHistory.objects
+                .filter(task=task)
+                .order_by("-created_at")
+                .first()
+            )
+
+            self.assertIsNotNone(latest_history)
+            self.assertEqual(
+                latest_history.to_status,
+                expected_status,
+            )
+
+            # 3. بررسی بازه زمانی باز
+            open_segments = list(
+                task.time_segments.filter(ended_at__isnull=True)
+            )
+
+            if expected_open_segment_type is None:
+                self.assertEqual(len(open_segments), 0)
+            else:
+                self.assertEqual(len(open_segments), 1)
+                self.assertEqual(
+                    open_segments[0].segment_type,
+                    expected_open_segment_type,
+                )
+
+        # وضعیت اولیه
+        assert_consistency(
+            WorkOrderTask.Status.NOT_STARTED,
+            None,
+        )
+
+        # شروع فعالیت
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+        assert_consistency(
+            WorkOrderTask.Status.IN_PROGRESS,
+            WorkOrderTaskTimeSegment.SegmentType.WORK,
+        )
+
+        # توقف فعالیت
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.PAUSED,
+            actor=self.user,
+            pause_reason_code="WAITING_FOR_SPARE_PART",
+        )
+        assert_consistency(
+            WorkOrderTask.Status.PAUSED,
+            WorkOrderTaskTimeSegment.SegmentType.PAUSE,
+        )
+
+        # ادامه فعالیت
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+        assert_consistency(
+            WorkOrderTask.Status.IN_PROGRESS,
+            WorkOrderTaskTimeSegment.SegmentType.WORK,
+        )
+
+        # تکمیل فعالیت
+        change_task_status(
+            task_id=task.id,
+            new_status=WorkOrderTask.Status.COMPLETED,
+            actor=self.user,
+        )
+        assert_consistency(
+            WorkOrderTask.Status.COMPLETED,
+            None,
+        )
+
+        # کنترل نهایی: تمام بازه‌ها بسته باشند
+        self.assertFalse(
+            task.time_segments.filter(ended_at__isnull=True).exists()
+        )
+
     
     def test_task_pause_resume_calculates_exact_durations(self):
         from datetime import timedelta
@@ -1548,4 +1793,2017 @@ class WorkOrderTaskTests(TestCase):
             task.total_elapsed_duration_seconds,
             9 * 60 * 60,
         )
+
+
+
+class TaskPerformanceReportViewTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(
+            code="REPORT-TEST-ORG",
+            name="Report Test Organization",
+        )
+
+        cls.site = Site.objects.create(
+            organization=cls.organization,
+            code="REPORT-TEST-SITE",
+            name="Report Test Site",
+            is_active=True,
+        )
+
+        cls.user = User.objects.create_user(
+            username="report_test_user",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.user,
+            site=cls.site,
+            is_active=True,
+        )
+
+        cls.report_permission = Permission.objects.get(
+            content_type__app_label="maintenance",
+            codename="view_task_performance_report",
+        )
+
+        cls.user.user_permissions.add(cls.report_permission)
+
+        cls.work_order = WorkOrder.objects.create(
+            site=cls.site,
+            equipment=cls.equipment,
+            title="Report Test Work Order",
+            created_by=cls.user,
+        )
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.organization = Organization.objects.create(
+            code="REPORT-TEST-ORG",
+            name="Report Test Organization",
+        )
+
+        cls.site = Site.objects.create(
+            organization=cls.organization,
+            code="REPORT-TEST-SITE",
+            name="Report Test Site",
+            is_active=True,
+        )
+
+        cls.equipment_class = EquipmentClass.objects.create(
+            code="REPORT-TEST-PUMP",
+            name="Report Test Pump Class",
+        )
+
+        cls.equipment_type = EquipmentType.objects.create(
+            equipment_class=cls.equipment_class,
+            code="REPORT-TEST-CENTRIFUGAL",
+            name="Report Test Centrifugal Pump",
+        )
+
+        cls.functional_location = FunctionalLocation.objects.create(
+            site=cls.site,
+            code="REPORT-TEST-FLOC",
+            name="Report Test Location",
+        )
+
+        cls.equipment = Equipment.objects.create(
+            site=cls.site,
+            functional_location=cls.functional_location,
+            equipment_type=cls.equipment_type,
+            tag_number="REPORT-P-101",
+            name="Report Test Pump",
+        )
+
+        cls.user = User.objects.create_user(
+            username="report_test_user",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.user,
+            site=cls.site,
+            is_active=True,
+        )
+
+        cls.report_permission = Permission.objects.get(
+            content_type__app_label="maintenance",
+            codename="view_task_performance_report",
+        )
+
+        cls.user.user_permissions.add(cls.report_permission)
+
+        cls.work_order = WorkOrder.objects.create(
+            site=cls.site,
+            equipment=cls.equipment,
+            title="Report Test Work Order",
+            created_by=cls.user,
+        )
+
+    def create_task(
+        self,
+        title="Report Test Task",
+        planned_duration_minutes=180,
+        actual_start=None,
+    ):
+        last_task = (
+            WorkOrderTask.objects
+            .filter(work_order=self.work_order)
+            .order_by("-sequence")
+            .first()
+        )
+
+        sequence = (
+            last_task.sequence + 1
+            if last_task is not None
+            else 1
+        )
+
+        return WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=sequence,
+            title=title,
+            planned_duration_minutes=planned_duration_minutes,
+            actual_start=actual_start,
+        )
+
+    def login_user(self):
+        self.client.login(
+            username="report_test_user",
+            password="test-password-123",
+        )
+
+    def test_unauthenticated_user_is_redirected_to_login(self):
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_user_without_report_permission_gets_403(self):
+        self.user.user_permissions.remove(self.report_permission)
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_user_with_permission_can_open_report(self):
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertTemplateUsed(
+            response,
+            "maintenance/task_performance_report.html",
+        )
+
+    def test_report_contains_available_site_for_user(self):
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertContains(
+            response,
+            self.site.name,
+        )
+
+        self.assertContains(
+            response,
+            self.site.code,
+        )
+
+    def test_report_shows_task_data(self):
+        task = self.create_task(
+            title="تست گزارش عملکرد",
+            planned_duration_minutes=120,
+        )
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            task.title,
+        )
+
+        self.assertContains(
+            response,
+            self.work_order.title,
+        )
+
+    def test_report_calculates_work_pause_and_variance(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from maintenance.models import WorkOrderTaskTimeSegment
+
+        start = timezone.now() - timedelta(hours=5)
+
+        task = self.create_task(
+            title="تست محاسبه گزارش",
+            planned_duration_minutes=180,
+            actual_start=start,
+        )
+
+        WorkOrderTaskTimeSegment.objects.create(
+            task=task,
+            segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+            started_at=start,
+            ended_at=start + timedelta(hours=2),
+            started_by=self.user,
+            ended_by=self.user,
+        )
+
+        WorkOrderTaskTimeSegment.objects.create(
+            task=task,
+            segment_type=WorkOrderTaskTimeSegment.SegmentType.PAUSE,
+            started_at=start + timedelta(hours=2),
+            ended_at=start + timedelta(hours=2, minutes=30),
+            started_by=self.user,
+            ended_by=self.user,
+            reason_code="WAITING_FOR_SPARE_PART",
+        )
+
+        WorkOrderTaskTimeSegment.objects.create(
+            task=task,
+            segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+            started_at=start + timedelta(hours=2, minutes=30),
+            ended_at=start + timedelta(hours=3, minutes=30),
+            started_by=self.user,
+            ended_by=self.user,
+        )
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        report_rows = response.context["report_rows"]
+
+        self.assertEqual(len(report_rows), 1)
+
+        row = report_rows[0]
+
+        self.assertEqual(
+            row["planned_minutes"],
+            180,
+        )
+
+        self.assertEqual(
+            row["actual_work_minutes"],
+            180,
+        )
+
+        self.assertEqual(
+            row["actual_pause_minutes"],
+            30,
+        )
+
+        self.assertEqual(
+            row["pause_count"],
+            1,
+        )
+
+        self.assertEqual(
+            row["variance_minutes"],
+            0,
+        )
+
+        self.assertEqual(
+            row["pause_details"][0]["reason_code"],
+            "WAITING_FOR_SPARE_PART",
+        )
+
+        self.assertEqual(
+            row["pause_details"][0]["duration_minutes"],
+            30,
+        )
+
+    def test_report_site_filter_returns_tasks_of_selected_site(self):
+        task = self.create_task(
+            title="تست فیلتر سایت",
+            planned_duration_minutes=60,
+        )
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/",
+            {
+                "site": str(self.site.id),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        report_rows = response.context["report_rows"]
+
+        self.assertEqual(
+            len(report_rows),
+            1,
+        )
+
+        self.assertEqual(
+            report_rows[0]["task"],
+            task,
+        )
+
+        self.assertEqual(
+            response.context["selected_site"],
+            str(self.site.id),
+        )
+
+    def test_invalid_site_filter_is_ignored(self):
+        task = self.create_task(
+            title="تست سایت نامعتبر",
+            planned_duration_minutes=60,
+        )
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/",
+            {
+                "site": "00000000-0000-0000-0000-000000000000"
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            response.context["selected_site"],
+            "",
+        )
+
+        self.assertEqual(
+            len(response.context["report_rows"]),
+            1,
+        )
+
+        self.assertEqual(
+            response.context["report_rows"][0]["task"],
+            task,
+        )
+
+    def test_start_date_filter(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        today = timezone.localdate()
+
+        task_today = self.create_task(
+            title="Task Today",
+            planned_duration_minutes=60,
+            actual_start=timezone.now(),
+        )
+
+        task_old = self.create_task(
+            title="Task Old",
+            planned_duration_minutes=60,
+            actual_start=timezone.now() - timedelta(days=10),
+        )
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/",
+            {
+                "start_date": today.isoformat(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        tasks = [
+            row["task"]
+            for row in response.context["report_rows"]
+        ]
+
+        self.assertIn(task_today, tasks)
+        self.assertNotIn(task_old, tasks)
+
+    def test_end_date_filter(self):
+        from datetime import timedelta
+        from django.utils import timezone
+
+        today = timezone.localdate()
+
+        task_today = self.create_task(
+            title="Task Today End Date",
+            planned_duration_minutes=60,
+            actual_start=timezone.now(),
+        )
+
+        task_future = self.create_task(
+            title="Task Future End Date",
+            planned_duration_minutes=60,
+            actual_start=timezone.now() + timedelta(days=10),
+        )
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/",
+            {
+                "end_date": today.isoformat(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        tasks = [
+            row["task"]
+            for row in response.context["report_rows"]
+        ]
+
+        self.assertIn(task_today, tasks)
+        self.assertNotIn(task_future, tasks)
+
+    def test_user_without_site_access_sees_no_tasks(self):
+        unauthorized_user = User.objects.create_user(
+            username="report_no_site_access",
+            password="test-password-123",
+        )
+
+        unauthorized_user.user_permissions.add(
+            self.report_permission
+        )
+
+        self.client.login(
+            username="report_no_site_access",
+            password="test-password-123",
+        )
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            len(response.context["report_rows"]),
+            0,
+        )
+
+    def test_inactive_site_is_not_available(self):
+        self.site.is_active = False
+        self.site.save(update_fields=["is_active"])
+
+        self.login_user()
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        available_sites = list(
+            response.context["available_sites"]
+        )
+
+        self.assertNotIn(
+            self.site,
+            available_sites,
+        )
+
+        self.assertEqual(
+            len(response.context["report_rows"]),
+            0,
+        )
+
+    def test_superuser_can_see_active_site(self):
+        from django.contrib.auth import get_user_model
+
+        UserModel = get_user_model()
+
+        superuser = UserModel.objects.create_superuser(
+            username="report_superuser",
+            password="test-password-123",
+        )
+
+        self.client.login(
+            username="report_superuser",
+            password="test-password-123",
+        )
+
+        response = self.client.get(
+            "/maintenance/reports/task-performance/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        available_sites = list(
+            response.context["available_sites"]
+        )
+
+        self.assertIn(
+            self.site,
+            available_sites,
+        )       
+
+
+class WorkOrderTaskViewTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        Group.objects.get_or_create(
+            name="Maintenance Technician"
+        )
+
+        cls.organization = Organization.objects.create(
+            code="UI-TEST-ORG",
+            name="UI Test Organization",
+        )
+
+        cls.site = Site.objects.create(
+            organization=cls.organization,
+            code="UI-TEST-SITE",
+            name="UI Test Site",
+        )
+
+        cls.equipment_class = EquipmentClass.objects.create(
+            code="UI-TEST-PUMP",
+            name="UI Test Pump",
+        )
+
+        cls.equipment_type = EquipmentType.objects.create(
+            equipment_class=cls.equipment_class,
+            code="UI-TEST-CENTRIFUGAL",
+            name="UI Test Centrifugal Pump",
+        )
+
+        cls.functional_location = FunctionalLocation.objects.create(
+            site=cls.site,
+            code="UI-TEST-FL",
+            name="UI Test Functional Location",
+        )
+
+        cls.equipment = Equipment.objects.create(
+            site=cls.site,
+            functional_location=cls.functional_location,
+            equipment_type=cls.equipment_type,
+            tag_number="UI-P-101",
+            name="UI Test Pump",
+        )
+
+        cls.user = User.objects.create_user(
+            username="ui_test_user",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.user,
+            site=cls.site,
+            is_active=True,
+        )
+
+        permissions = Permission.objects.filter(
+            content_type__app_label="maintenance",
+            codename__in=[
+                "start_workordertask",
+                "complete_workordertask",
+                "pause_workordertask",
+            ],
+        )
+
+        cls.user.user_permissions.add(*permissions)
+
+        technician_group = Group.objects.get(
+            name="Maintenance Technician"
+        )
+        cls.user.groups.add(technician_group)
+
+        cls.work_order = WorkOrder.objects.create(
+            site=cls.site,
+            equipment=cls.equipment,
+            title="UI Test Work Order",
+            created_by=cls.user,
+        )
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_work_order_detail_page(self):
+        response = self.client.get(
+            reverse(
+                "maintenance:work_order_detail",
+                kwargs={"pk": self.work_order.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            self.work_order.work_order_number,
+        )
+        self.assertContains(
+            response,
+            "UI Test Work Order",
+        )
+
+    def test_task_detail_and_full_lifecycle(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Lifecycle Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.NOT_STARTED,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "UI Lifecycle Test Task",
+        )
+        self.assertContains(
+            response,
+            "شروع فعالیت",
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_start",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            ),
+        )
+
+        task.refresh_from_db()
+
+        self.assertEqual(
+            task.status,
+            WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        self.assertIsNotNone(task.actual_start)
+
+        from maintenance.models import WorkOrderTaskTimeSegment
+
+        work_segment = (
+            WorkOrderTaskTimeSegment.objects
+            .filter(
+                task=task,
+                segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+            )
+            .first()
+        )
+
+        self.assertIsNotNone(work_segment)
+        self.assertIsNone(work_segment.ended_at)
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_pause",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "pause_reason_code": "WAITING_FOR_SPARE_PART",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            ),
+        )
+
+        task.refresh_from_db()
+
+        self.assertEqual(
+            task.status,
+            WorkOrderTask.Status.PAUSED,
+        )
+
+        work_segment.refresh_from_db()
+
+        self.assertIsNotNone(work_segment.ended_at)
+
+        pause_segment = (
+            WorkOrderTaskTimeSegment.objects
+            .filter(
+                task=task,
+                segment_type=WorkOrderTaskTimeSegment.SegmentType.PAUSE,
+            )
+            .first()
+        )
+
+        self.assertIsNotNone(pause_segment)
+        self.assertEqual(
+            pause_segment.reason_code,
+            "WAITING_FOR_SPARE_PART",
+        )
+        self.assertIsNone(pause_segment.ended_at)
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_resume",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            ),
+        )
+
+        task.refresh_from_db()
+
+        self.assertEqual(
+            task.status,
+            WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        pause_segment.refresh_from_db()
+
+        self.assertIsNotNone(pause_segment.ended_at)
+
+        open_work_segment = (
+            WorkOrderTaskTimeSegment.objects
+            .filter(
+                task=task,
+                segment_type=WorkOrderTaskTimeSegment.SegmentType.WORK,
+                ended_at__isnull=True,
+            )
+            .first()
+        )
+
+        self.assertIsNotNone(open_work_segment)
+
+        completion_note = (
+            "تست کامل چرخه عملیات فعالیت با موفقیت انجام شد."
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_complete",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "completion_note": completion_note,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            ),
+        )
+
+        task.refresh_from_db()
+
+        self.assertEqual(
+            task.status,
+            WorkOrderTask.Status.COMPLETED,
+        )
+
+        self.assertEqual(
+            task.completed_by,
+            self.user,
+        )
+
+        self.assertIsNotNone(task.completed_at)
+        self.assertIsNotNone(task.actual_end)
+        self.assertEqual(
+            task.completion_note,
+            completion_note,
+        )
+
+        open_segment_exists = (
+            WorkOrderTaskTimeSegment.objects
+            .filter(
+                task=task,
+                ended_at__isnull=True,
+            )
+            .exists()
+        )
+
+        self.assertFalse(open_segment_exists)
+
+    def test_task_execution_report_create_page(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Execution Report Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "ثبت گزارش اجرای فعالیت",
+        )
+        self.assertContains(
+            response,
+            "شرح کار انجام‌شده",
+        )
+        self.assertContains(
+            response,
+            "یافته‌ها و مشاهدات",
+        )
+
+    def test_create_task_execution_report(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Execution Report Create Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "work_performed": "بازرسی و تعویض آب‌بند پمپ انجام شد.",
+                "findings": "آب‌بند قبلی فرسوده بود.",
+                "failure_mode": "",
+                "failure_mechanism": "",
+                "failure_cause": "",
+                "failure_effect": "",
+                "maintenance_action": "",
+                "equipment_condition_after": "آماده بهره‌برداری",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            ),
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.get(
+            task=task,
+        )
+
+        self.assertEqual(
+            report.reported_by,
+            self.user,
+        )
+
+        self.assertEqual(
+            report.work_performed,
+            "بازرسی و تعویض آب‌بند پمپ انجام شد.",
+        )
+
+        self.assertEqual(
+            report.findings,
+            "آب‌بند قبلی فرسوده بود.",
+        )
+
+        self.assertEqual(
+            report.equipment_condition_after,
+            "آماده بهره‌برداری",
+        )
+
+        self.assertTrue(
+            report.report_number,
+        )
+
+        self.assertTrue(
+            report.report_number.startswith("ER-"),
+        )
+
+    def test_create_task_execution_report_requires_work_performed(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Execution Report Validation Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "work_performed": "",
+                "findings": "یافته آزمایشی",
+                "failure_mode": "",
+                "failure_mechanism": "",
+                "failure_cause": "",
+                "failure_effect": "",
+                "maintenance_action": "",
+                "equipment_condition_after": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            "این فیلد الزامی است",
+        )
+
+        self.assertFalse(
+            WorkOrderTaskExecutionReport.objects.filter(
+                task=task,
+            ).exists()
+        )
+
+    def test_task_execution_report_create_denied_without_site_access(self):
+        unauthorized_user = User.objects.create_user(
+            username="ui_execution_report_no_access",
+            password="test-password-123",
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Execution Report Access Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        self.client.force_login(unauthorized_user)
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_execution_report_rejects_wrong_taxonomy_type(self):
+        failure_mode = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_MODE,
+            code="FM-001",
+            name="خرابی آزمایشی",
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Taxonomy Validation Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport(
+            task=task,
+            report_number="ER-TEST-001",
+            reported_by=self.user,
+            work_performed="بازرسی آزمایشی انجام شد.",
+            failure_cause=failure_mode,
+        )
+
+        with self.assertRaises(ValidationError):
+            report.full_clean()
+
+    def test_execution_report_accepts_correct_taxonomy_types(self):
+        failure_mode = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_MODE,
+            code="FM-001",
+            name="خرابی آزمایشی",
+        )
+
+        failure_mechanism = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_MECHANISM,
+            code="FME-001",
+            name="مکانیزم خرابی آزمایشی",
+        )
+
+        failure_cause = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_CAUSE,
+            code="FC-001",
+            name="علت خرابی آزمایشی",
+        )
+
+        failure_effect = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_EFFECT,
+            code="FE-001",
+            name="اثر خرابی آزمایشی",
+        )
+
+        failure_action = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_ACTION,
+            code="FA-001",
+            name="اقدام تعمیراتی آزمایشی",
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Valid Taxonomy Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport(
+            task=task,
+            report_number="ER-TEST-002",
+            reported_by=self.user,
+            work_performed="بازرسی و تعمیر آزمایشی انجام شد.",
+            failure_mode=failure_mode,
+            failure_mechanism=failure_mechanism,
+            failure_cause=failure_cause,
+            failure_effect=failure_effect,
+            maintenance_action=failure_action,
+        )
+
+        report.full_clean()
+
+    def test_execution_report_form_rejects_wrong_taxonomy_type(self):
+        failure_mode = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_MODE,
+            code="FM-UI-001",
+            name="خرابی UI آزمایشی",
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Taxonomy Form Validation Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "work_performed": "تست validation Taxonomy",
+                "findings": "",
+                "failure_mode": "",
+                "failure_mechanism": "",
+                "failure_cause": str(failure_mode.pk),
+                "failure_effect": "",
+                "maintenance_action": "",
+                "equipment_condition_after": "",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertFalse(
+            WorkOrderTaskExecutionReport.objects.filter(
+                task=task,
+            ).exists()
+        )
+
+    def test_execution_report_form_shows_active_taxonomies_by_type(self):
+        failure_mode = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_MODE,
+            code="FM-UI-001",
+            name="خرابی پمپ",
+            is_active=True,
+        )
+
+        inactive_failure_mode = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_MODE,
+            code="FM-UI-002",
+            name="خرابی غیرفعال",
+            is_active=False,
+        )
+
+        failure_cause = TaxonomyCode.objects.create(
+            taxonomy_type=TaxonomyCode.TaxonomyType.FAILURE_CAUSE,
+            code="FC-UI-001",
+            name="عدم روانکاری",
+            is_active=True,
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Taxonomy Display Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            "FM-UI-001 - خرابی پمپ",
+        )
+
+        self.assertContains(
+            response,
+            "FC-UI-001 - عدم روانکاری",
+        )
+
+        self.assertNotContains(
+            response,
+            "FM-UI-002 - خرابی غیرفعال",
+        )
+
+    def test_execution_report_form_shows_equipment_condition_choices(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Equipment Condition Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertContains(
+            response,
+            "قابل بهره‌برداری",
+        )
+
+        self.assertContains(
+            response,
+            "قابل بهره‌برداری با محدودیت",
+        )
+
+        self.assertContains(
+            response,
+            "خارج از سرویس",
+        )
+
+        self.assertContains(
+            response,
+            "نیازمند پایش",
+        )
+
+    def test_execution_report_saves_equipment_condition_after(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="UI Equipment Condition Save Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_execution_report_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "work_performed": "تعویض آب‌بند و تست عملکرد انجام شد.",
+                "findings": "آب‌بند قبلی فرسوده بود.",
+                "failure_mode": "",
+                "failure_mechanism": "",
+                "failure_cause": "",
+                "failure_effect": "",
+                "maintenance_action": "",
+                "equipment_condition_after": "OPERATIONAL",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            ),
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.get(
+            task=task,
+        )
+
+        self.assertEqual(
+            report.equipment_condition_after,
+            "OPERATIONAL",
+        )
+    def test_task_labor_entry_create_page(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="ثبت کارکرد آزمایشی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_labor_entry_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ثبت نفر و زمان کار")
+        self.assertContains(response, "مدت کار")
+        self.assertContains(response, "نرخ ساعتی")
+
+    def test_create_task_labor_entry(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت ثبت کارکرد",
+            planned_duration_minutes=120,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_labor_entry_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "start_time": "2026-11-23T08:00",
+                "end_time": "2026-11-23T12:00",
+                "hours": "4.00",
+                "hourly_rate": "2500000.00",
+                "description": "بازرسی و تعمیر پمپ",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        entry = WorkOrderTaskLaborEntry.objects.get(
+            task=task,
+        )
+
+        self.assertEqual(entry.user, self.user)
+        self.assertEqual(entry.hours, Decimal("4.00"))
+        self.assertEqual(
+            entry.hourly_rate,
+            Decimal("2500000.00"),
+        )
+        self.assertEqual(
+            entry.total_cost,
+            Decimal("10000000.00"),
+        )
+
+    def test_labor_entry_total_cost(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="محاسبه هزینه Labor",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskLaborEntry.objects.create(
+            task=task,
+            user=self.user,
+            hours=Decimal("3.50"),
+            hourly_rate=Decimal("2000000.00"),
+            description="تست محاسبه هزینه",
+        )
+
+        self.assertEqual(
+            entry.total_cost,
+            Decimal("7000000.00"),
+        )    
+
+    def test_labor_entry_rejects_negative_hours(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست ساعت منفی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskLaborEntry(
+            task=task,
+            user=self.user,
+            hours=Decimal("-1.00"),
+            hourly_rate=Decimal("1000000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()    
+
+    def test_labor_entry_rejects_negative_hourly_rate(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست نرخ منفی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskLaborEntry(
+            task=task,
+            user=self.user,
+            hours=Decimal("2.00"),
+            hourly_rate=Decimal("-1000000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()
+
+    def test_labor_entry_rejects_end_before_start(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست ترتیب زمان",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskLaborEntry(
+            task=task,
+            user=self.user,
+            start_time="2026-11-23T12:00",
+            end_time="2026-11-23T10:00",
+            hours=Decimal("2.00"),
+            hourly_rate=Decimal("1000000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()        
+
+    def test_task_detail_displays_labor_entries(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت نمایش کارکرد",
+            planned_duration_minutes=120,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        WorkOrderTaskLaborEntry.objects.create(
+            task=task,
+            user=self.user,
+            hours=Decimal("4.00"),
+            hourly_rate=Decimal("2500000.00"),
+            description="تعمیر و تنظیم پمپ",
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "کارکرد نفرات")
+        self.assertContains(response, "4.00")
+        self.assertContains(response, "2500000")
+        self.assertContains(response, "10000000")
+        self.assertContains(response, "تعمیر و تنظیم پمپ")        
+
+    def test_task_material_entry_create_page(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="ثبت مصرف ماده آزمایشی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_material_entry_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ثبت مصرف ماده / قطعه")
+        self.assertContains(response, "کد ماده / قطعه")
+        self.assertContains(response, "نام ماده / قطعه")
+        self.assertContains(response, "مقدار")
+        self.assertContains(response, "قیمت واحد")
+
+    def test_create_task_material_entry(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت مصرف ماده",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_material_entry_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "material_code": "MAT-001",
+                "material_name": "یاتاقان پمپ",
+                "quantity": "2.000",
+                "unit": "عدد",
+                "unit_cost": "3500000.00",
+                "description": "تعویض دو عدد یاتاقان",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        entry = WorkOrderTaskMaterialEntry.objects.get(
+            task=task,
+        )
+
+        self.assertEqual(
+            entry.material_code,
+            "MAT-001",
+        )
+
+        self.assertEqual(
+            entry.material_name,
+            "یاتاقان پمپ",
+        )
+
+        self.assertEqual(
+            entry.quantity,
+            Decimal("2.000"),
+        )
+
+        self.assertEqual(
+            entry.unit_cost,
+            Decimal("3500000.00"),
+        )
+
+        self.assertEqual(
+            entry.total_cost,
+            Decimal("7000000.00"),
+        )
+
+    def test_material_entry_total_cost(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="محاسبه هزینه ماده",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskMaterialEntry.objects.create(
+            task=task,
+            material_code="MAT-002",
+            material_name="واشر",
+            quantity=Decimal("5.000"),
+            unit="عدد",
+            unit_cost=Decimal("120000.00"),
+        )
+
+        self.assertEqual(
+            entry.total_cost,
+            Decimal("600000.00"),
+        )    
+
+    def test_material_entry_rejects_negative_quantity(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست مقدار منفی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskMaterialEntry(
+            task=task,
+            material_code="MAT-003",
+            material_name="ماده آزمایشی",
+            quantity=Decimal("-1.000"),
+            unit="عدد",
+            unit_cost=Decimal("100000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()
+
+    def test_material_entry_rejects_negative_unit_cost(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست قیمت منفی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskMaterialEntry(
+            task=task,
+            material_code="MAT-004",
+            material_name="ماده آزمایشی",
+            quantity=Decimal("2.000"),
+            unit="عدد",
+            unit_cost=Decimal("-100000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()
+
+    def test_task_detail_displays_material_entries(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت نمایش مواد",
+            planned_duration_minutes=120,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        WorkOrderTaskMaterialEntry.objects.create(
+            task=task,
+            material_code="MAT-005",
+            material_name="فیلتر روغن",
+            quantity=Decimal("2.000"),
+            unit="عدد",
+            unit_cost=Decimal("1500000.00"),
+            description="تعویض فیلتر",
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "مواد و قطعات مصرف‌شده")
+        self.assertContains(response, "MAT-005")
+        self.assertContains(response, "فیلتر روغن")
+        self.assertContains(response, "1500000")
+        self.assertContains(response, "3000000")
+        self.assertContains(response, "تعویض فیلتر")        
+
+    def test_task_tool_entry_create_page(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="ثبت ابزار آزمایشی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_tool_entry_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ثبت ابزار مورد استفاده")
+        self.assertContains(response, "کد ابزار")
+        self.assertContains(response, "نام ابزار")
+        self.assertContains(response, "تعداد")
+        self.assertContains(response, "واحد")
+
+    def test_create_task_tool_entry(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت استفاده از ابزار",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_tool_entry_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "tool_code": "TOOL-001",
+                "tool_name": "آچار ترک‌متر",
+                "quantity": "2.00",
+                "unit": "عدد",
+                "description": "استفاده برای باز و بست فلنج",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        entry = WorkOrderTaskToolEntry.objects.get(task=task)
+
+        self.assertEqual(entry.tool_code, "TOOL-001")
+        self.assertEqual(entry.tool_name, "آچار ترک‌متر")
+        self.assertEqual(entry.quantity, Decimal("2.00"))
+        self.assertEqual(entry.unit, "عدد")
+        self.assertEqual(
+            entry.description,
+            "استفاده برای باز و بست فلنج",
+        )    
+
+    def test_tool_entry_quantity(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="محاسبه تعداد ابزار",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskToolEntry.objects.create(
+            task=task,
+            tool_code="TOOL-002",
+            tool_name="جک هیدرولیک",
+            quantity=Decimal("3.00"),
+            unit="دستگاه",
+        )
+
+        self.assertEqual(
+            entry.quantity,
+            Decimal("3.00"),
+        )    
+
+    def test_tool_entry_rejects_zero_quantity(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست مقدار صفر ابزار",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskToolEntry(
+            task=task,
+            tool_code="TOOL-003",
+            tool_name="ابزار آزمایشی",
+            quantity=Decimal("0.00"),
+            unit="عدد",
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()    
+
+    def test_tool_entry_rejects_negative_quantity(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست مقدار منفی ابزار",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskToolEntry(
+            task=task,
+            tool_code="TOOL-004",
+            tool_name="ابزار آزمایشی",
+            quantity=Decimal("-1.00"),
+            unit="عدد",
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()       
+
+
+    def test_task_detail_displays_tool_entries(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت نمایش ابزار",
+            planned_duration_minutes=120,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        WorkOrderTaskToolEntry.objects.create(
+            task=task,
+            tool_code="TOOL-005",
+            tool_name="آچار هیدرولیک",
+            quantity=Decimal("2.00"),
+            unit="عدد",
+            description="استفاده برای تعمیر پمپ",
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ابزارهای مورد استفاده")
+        self.assertContains(response, "TOOL-005")
+        self.assertContains(response, "آچار هیدرولیک")
+        self.assertContains(response, "2.00")
+        self.assertContains(response, "استفاده برای تعمیر پمپ")         
+
+    def test_task_external_service_entry_create_page(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="ثبت خدمت خارجی آزمایشی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_external_service_entry_create",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "ثبت خدمت خارجی")
+        self.assertContains(response, "ارائه‌دهنده خدمت")
+        self.assertContains(response, "شرح خدمت")
+        self.assertContains(response, "مقدار")
+        self.assertContains(response, "هزینه واحد")
+        self.assertContains(response, "شماره مرجع")
+
+    def test_create_task_external_service_entry(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت خدمت خارجی",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        response = self.client.post(
+            reverse(
+                "maintenance:task_external_service_entry_create",
+                kwargs={"pk": task.pk},
+            ),
+            {
+                "service_provider": "شرکت تعمیرات آریا",
+                "service_description": "بالانس دینامیکی روتور",
+                "quantity": "2.00",
+                "unit": "خدمت",
+                "unit_cost": "4500000.00",
+                "reference_number": "INV-001",
+                "description": "انجام بالانس در کارگاه پیمانکار",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        entry = WorkOrderTaskExternalServiceEntry.objects.get(
+            task=task
+        )
+
+        self.assertEqual(
+            entry.service_provider,
+            "شرکت تعمیرات آریا",
+        )
+
+        self.assertEqual(
+            entry.service_description,
+            "بالانس دینامیکی روتور",
+        )
+
+        self.assertEqual(
+            entry.quantity,
+            Decimal("2.00"),
+        )
+
+        self.assertEqual(
+            entry.unit_cost,
+            Decimal("4500000.00"),
+        )
+
+        self.assertEqual(
+            entry.total_cost,
+            Decimal("9000000.00"),
+        )
+
+        self.assertEqual(
+            entry.reference_number,
+            "INV-001",
+        )
+
+    def test_external_service_entry_total_cost(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="محاسبه هزینه خدمت",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskExternalServiceEntry.objects.create(
+            task=task,
+            service_provider="پیمانکار تست",
+            service_description="خدمت تست",
+            quantity=Decimal("3.00"),
+            unit="ساعت",
+            unit_cost=Decimal("250000.00"),
+        )
+
+        self.assertEqual(
+            entry.total_cost,
+            Decimal("750000.00"),
+        )    
+
+    def test_external_service_entry_rejects_zero_quantity(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست مقدار صفر خدمت",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskExternalServiceEntry(
+            task=task,
+            service_provider="پیمانکار تست",
+            service_description="خدمت آزمایشی",
+            quantity=Decimal("0.00"),
+            unit="خدمت",
+            unit_cost=Decimal("100000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()    
+
+    def test_external_service_entry_rejects_negative_unit_cost(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="تست هزینه منفی خدمت",
+            planned_duration_minutes=60,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        entry = WorkOrderTaskExternalServiceEntry(
+            task=task,
+            service_provider="پیمانکار تست",
+            service_description="خدمت آزمایشی",
+            quantity=Decimal("1.00"),
+            unit="خدمت",
+            unit_cost=Decimal("-100000.00"),
+        )
+
+        with self.assertRaises(ValidationError):
+            entry.full_clean()        
+
+    def test_task_detail_displays_external_service_entries(self):
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="فعالیت نمایش خدمات خارجی",
+            planned_duration_minutes=120,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        WorkOrderTaskExternalServiceEntry.objects.create(
+            task=task,
+            service_provider="شرکت تعمیرات آریا",
+            service_description="بالانس دینامیکی",
+            quantity=Decimal("2.00"),
+            unit="خدمت",
+            unit_cost=Decimal("1500000.00"),
+            reference_number="INV-005",
+            description="انجام خدمت توسط پیمانکار",
+        )
+
+        response = self.client.get(
+            reverse(
+                "maintenance:task_detail",
+                kwargs={"pk": task.pk},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "خدمات خارجی")
+        self.assertContains(response, "شرکت تعمیرات آریا")
+        self.assertContains(response, "بالانس دینامیکی")
+        self.assertContains(response, "1500000")
+        self.assertContains(response, "3000000")
+        self.assertContains(response, "INV-005")
+        self.assertContains(
+            response,
+            "انجام خدمت توسط پیمانکار",
+        )
+
+
+
+
+
+
+
+
+class TaskPerformanceReportExportTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="export_test_user",
+            password="testpass123",
+        )
+
+        self.client.force_login(self.user)
+
+        self.permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+
+        self.user.user_permissions.add(self.permission)
+
+    def test_export_requires_permission(self):
+        self.user.user_permissions.remove(self.permission)
+
+        response = self.client.get(
+            reverse("maintenance:task_performance_report_export")
+        )
+
+        self.assertEqual(response.status_code, 403)
+
+    def test_export_returns_excel_file(self):
+        response = self.client.get(
+            reverse("maintenance:task_performance_report_export")
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        self.assertEqual(
+            response["Content-Type"],
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+
+        self.assertIn(
+            "task_performance_report.xlsx",
+            response["Content-Disposition"],
+        )             
              

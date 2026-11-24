@@ -1,0 +1,19 @@
+<header class="eam-navbar">
+
+    <div class="eam-breadcrumb">
+
+        {% block breadcrumb %}
+            سیستم مدیریت دارایی‌های سازمانی
+        {% endblock %}
+
+    </div>
+
+    <div class="eam-user-area">
+
+        {% if request.user.is_authenticated %}
+            {{ request.user.username }}
+        {% endif %}
+
+    </div>
+
+</header>

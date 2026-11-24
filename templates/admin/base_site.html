@@ -1,0 +1,47 @@
+
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block title %}
+    Hamrah EAM | {{ title }}
+{% endblock %}
+
+{% block branding %}
+<div id="site-name">
+    <a href="{% url 'admin:index' %}">
+        Hamrah EAM
+    </a>
+</div>
+{% endblock %}
+
+{% block usertools %}
+    {{ block.super }}
+
+    <form action="{% url 'set_language' %}"
+          method="post"
+          class="eam-language-form">
+        {% csrf_token %}
+        <input name="next" type="hidden" value="{{ request.get_full_path }}">
+
+        <label for="eam-language">Language</label>
+
+        <select name="language"
+                id="eam-language"
+                onchange="this.form.submit()">
+            <option value="fa"
+                {% if request.LANGUAGE_CODE == 'fa' %}selected{% endif %}>
+                فارسی
+            </option>
+
+            <option value="en"
+                {% if request.LANGUAGE_CODE == 'en' %}selected{% endif %}>
+                English
+            </option>
+        </select>
+    </form>
+{% endblock %}
+
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'admin/css/admin_custom.css' %}">
+{% endblock %}

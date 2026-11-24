@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ work_order.work_order_number }}</title>
+
+    <style>
+        body {
+            font-family: Tahoma, Arial, sans-serif;
+            margin: 30px;
+            line-height: 1.8;
+        }
+
+        h1, h2 {
+            margin-bottom: 15px;
+        }
+
+        .info {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: right;
+        }
+
+        th {
+            background: #eee;
+        }
+
+        a {
+            text-decoration: none;
+        }
+
+        .status {
+            font-weight: bold;
+        }
+
+        .actions a {
+            margin-left: 8px;
+        }
+
+        .empty {
+            padding: 15px;
+            background: #fafafa;
+            border: 1px solid #ddd;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1>
+    {{ work_order.work_order_number }}
+    -
+    {{ work_order.title }}
+</h1>
+
+<div class="info">
+
+    <p>
+        <strong>سایت:</strong>
+        {{ work_order.site.name }}
+    </p>
+
+    <p>
+        <strong>تجهیز:</strong>
+        {{ work_order.equipment }}
+    </p>
+
+    <p>
+        <strong>وضعیت دستورکار:</strong>
+        <span class="status">
+            {{ work_order.get_status_display }}
+        </span>
+    </p>
+
+</div>
+
+{% if work_order.source_request %}
+
+<div class="info">
+
+    <h2>درخواست کار مبدا</h2>
+
+    <p>
+        <strong>شماره درخواست:</strong>
+        {{ work_order.source_request.request_number }}
+    </p>
+
+    <p>
+        <strong>عنوان درخواست:</strong>
+        {{ work_order.source_request.title }}
+    </p>
+
+    <p>
+        <strong>نوع درخواست:</strong>
+        {{ work_order.source_request.get_request_type_display }}
+    </p>
+
+    <p>
+        <strong>اولویت:</strong>
+        {{ work_order.source_request.get_priority_display }}
+    </p>
+
+    <p>
+        <strong>وضعیت درخواست:</strong>
+        {{ work_order.source_request.get_status_display }}
+    </p>
+
+    <p>
+        <strong>درخواست‌دهنده:</strong>
+        {{ work_order.source_request.requested_by.username }}
+    </p>
+
+    <p>
+        <a href="{% url 'work_management:work_request_detail' work_order.source_request.pk %}">
+            مشاهده جزئیات درخواست کار
+        </a>
+    </p>
+
+</div>
+
+{% endif %}
+
+<hr>
+
+<h2>فعالیت‌های تعمیراتی</h2>
+
+{% if tasks %}
+
+<table>
+    <thead>
+        <tr>
+            <th>ردیف</th>
+            <th>عنوان فعالیت</th>
+            <th>تکنسین</th>
+            <th>وضعیت</th>
+            <th>زمان برنامه‌ریزی‌شده</th>
+            <th>عملیات</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+    {% for task in tasks %}
+
+        <tr>
+
+            <td>
+                {{ task.sequence }}
+            </td>
+
+            <td>
+                <a href="{% url 'maintenance:task_detail' task.pk %}">
+                    {{ task.title }}
+                </a>
+            </td>
+
+            <td>
+                {% if task.assigned_to %}
+                    {{ task.assigned_to.username }}
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>
+                <span class="status">
+                    {{ task.get_status_display }}
+                </span>
+            </td>
+
+            <td>
+                {% if task.planned_duration_minutes %}
+                    {{ task.planned_duration_minutes }} دقیقه
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td class="actions">
+
+                <a href="{% url 'maintenance:task_detail' task.pk %}">
+                    مشاهده
+                </a>
+
+                {% if task.status == "NOT_STARTED" %}
+
+                    <form method="post"
+                        action="{% url 'maintenance:task_start' task.pk %}"
+                        style="display:inline;">
+                        {% csrf_token %}
+                        <button type="submit">
+                            شروع
+                        </button>
+                    </form>
+
+                {% elif task.status == "IN_PROGRESS" %}
+
+                    <form method="post"
+                        action="{% url 'maintenance:task_pause' task.pk %}"
+                        style="display:inline;">
+
+                        {% csrf_token %}
+
+                        <select name="pause_reason_code" required>
+                            <option value="">دلیل توقف</option>
+
+                            {% for value, label in pause_reasons %}
+                                <option value="{{ value }}">
+                                    {{ label }}
+                                </option>
+                            {% endfor %}
+                        </select>
+
+                        <button type="submit">
+                            توقف
+                        </button>
+
+                    </form>
+
+                    <form method="post"
+                        action="{% url 'maintenance:task_complete' task.pk %}"
+                        style="display:inline;">
+
+                        {% csrf_token %}
+
+                        <input
+                            type="text"
+                            name="completion_note"
+                            placeholder="یادداشت تکمیل"
+                        >
+
+                        <button type="submit">
+                            تکمیل
+                        </button>
+
+                    </form>
+
+                {% elif task.status == "PAUSED" %}
+
+                    <form method="post"
+                        action="{% url 'maintenance:task_resume' task.pk %}"
+                        style="display:inline;">
+
+                        {% csrf_token %}
+
+                        <button type="submit">
+                            ادامه
+                        </button>
+
+                    </form>
+
+                {% endif %}
+
+            </td>
+
+        </tr>
+
+    {% endfor %}
+
+    </tbody>
+</table>
+
+{% else %}
+
+<div class="empty">
+    برای این دستورکار هنوز فعالیتی ثبت نشده است.
+</div>
+
+{% endif %}
+
+</body>
+</html>

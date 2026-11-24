@@ -14,7 +14,7 @@ from .services import create_work_order
 from .models import WorkOrder
 from .services import convert_work_request_to_work_order
 from assets.models import Equipment, EquipmentClass, EquipmentType, FunctionalLocation
-
+from work_management.services import WorkOrderService
 User = get_user_model()
 
 
@@ -330,12 +330,12 @@ class WorkOrderLifecycleTests(TestCase):
         )
 
     def test_valid_status_transition(self):
-        result = change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.PLANNED,
-            actor=self.user,
-            comment="Planning completed.",
-        )
+        result = WorkOrderService.change_status(
+        self.work_order,
+        WorkOrder.Status.PLANNED,
+        self.user,
+        comment="Planning completed.",
+    )
 
         self.assertEqual(result.status, WorkOrder.Status.PLANNED)
 
@@ -349,65 +349,65 @@ class WorkOrderLifecycleTests(TestCase):
 
     def test_invalid_status_transition_is_rejected(self):
         with self.assertRaises(ValidationError):
-            change_work_order_status(
-                work_order_id=self.work_order.id,
-                new_status=WorkOrder.Status.COMPLETED,
-                actor=self.user,
-            )
+            WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.COMPLETED,
+            self.user,
+        )
 
     def test_status_change_requires_actor(self):
         with self.assertRaises(ValidationError):
             change_work_order_status(
-                work_order_id=self.work_order.id,
-                new_status=WorkOrder.Status.PLANNED,
-                actor=None,
-            )
-
-    def test_actual_start_is_recorded(self):
-        change_work_order_status(
             work_order_id=self.work_order.id,
             new_status=WorkOrder.Status.PLANNED,
-            actor=self.user,
+            actor=None,
         )
 
-        change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.RELEASED,
-            actor=self.user,
+    def test_actual_start_is_recorded(self):
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.PLANNED,
+            self.user,
         )
 
-        result = change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.IN_PROGRESS,
-            actor=self.user,
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.RELEASED,
+            self.user,
+        )
+
+        result = WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.IN_PROGRESS,
+            self.user,
         )
 
         self.assertIsNotNone(result.actual_start)
 
     
     def test_actual_end_is_recorded(self):
-        change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.PLANNED,
-            actor=self.user,
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.PLANNED,
+            self.user,
         )
 
-        change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.RELEASED,
-            actor=self.user,
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.RELEASED,
+            self.user,
         )
 
-        change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.IN_PROGRESS,
-            actor=self.user,
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.IN_PROGRESS,
+            self.user,
         )
 
-        result = change_work_order_status(
-            work_order_id=self.work_order.id,
-            new_status=WorkOrder.Status.COMPLETED,
-            actor=self.user,
+        result = WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.COMPLETED,
+            self.user,
             comment="Maintenance completed.",
         )
 
@@ -416,11 +416,209 @@ class WorkOrderLifecycleTests(TestCase):
 
     def test_work_order_cannot_be_closed_before_completion(self):
         with self.assertRaises(ValidationError):
-            change_work_order_status(
-                work_order_id=self.work_order.id,
-                new_status=WorkOrder.Status.CLOSED,
-                actor=self.user,
+            WorkOrderService.change_status(
+                self.work_order,
+                WorkOrder.Status.CLOSED,
+                self.user,
             )
+
+
+    def test_planned_can_return_to_draft(self):
+        work_order = self.create_work_order()
+
+        WorkOrderService.approve(
+            work_order,
+            self.user,
+        )
+
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.PLANNED,
+            self.user,
+        )
+
+        result = WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.DRAFT,
+            self.user,
+        )
+
+        work_order.refresh_from_db()
+
+        self.assertEqual(
+            work_order.status,
+            WorkOrder.Status.DRAFT,
+        )
+
+
+    def test_released_can_be_put_on_hold(self):
+        work_order = self.create_work_order()
+
+        WorkOrderService.approve(
+            work_order,
+            self.user,
+        )
+
+        WorkOrderService.release(
+            work_order,
+            self.user,
+        )
+
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.PLANNED,
+            self.user,
+        )
+
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.RELEASED,
+            self.user,
+        )
+
+        result = WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.ON_HOLD,
+            self.user,
+            comment="Waiting for spare parts.",
+        )
+
+        work_order.refresh_from_db()
+
+        self.assertEqual(
+            work_order.status,
+            WorkOrder.Status.ON_HOLD,
+        )
+
+    def test_released_can_be_put_on_hold(self):
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.PLANNED,
+            actor=self.user,
+        )
+
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.RELEASED,
+            actor=self.user,
+        )
+
+        result = change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.ON_HOLD,
+            actor=self.user,
+            comment="Waiting for spare parts.",
+        )
+
+        self.assertEqual(result.status, WorkOrder.Status.ON_HOLD)
+
+    def test_in_progress_can_be_cancelled(self):
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.PLANNED,
+            self.user,
+        )
+
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.RELEASED,
+            self.user,
+        )
+
+        WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.IN_PROGRESS,
+            self.user,
+        )
+
+        result = WorkOrderService.change_status(
+            self.work_order,
+            WorkOrder.Status.CANCELLED,
+            self.user,
+            comment="Work order cancelled during execution.",
+        )
+
+        self.assertEqual(
+            result.status,
+            WorkOrder.Status.CANCELLED,
+        )
+
+    def test_planned_can_return_to_draft(self):
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.PLANNED,
+            actor=self.user,
+        )
+
+        result = change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.DRAFT,
+            actor=self.user,
+        )
+
+        self.assertEqual(
+            result.status,
+            WorkOrder.Status.DRAFT,
+        )
+
+
+    def test_released_can_be_put_on_hold(self):
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.PLANNED,
+            actor=self.user,
+        )
+
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.RELEASED,
+            actor=self.user,
+        )
+
+        result = change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.ON_HOLD,
+            actor=self.user,
+            comment="Waiting for spare parts.",
+        )
+
+        self.assertEqual(
+            result.status,
+            WorkOrder.Status.ON_HOLD,
+        )
+
+
+    def test_in_progress_can_be_cancelled(self):
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.PLANNED,
+            actor=self.user,
+        )
+
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.RELEASED,
+            actor=self.user,
+        )
+
+        change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.IN_PROGRESS,
+            actor=self.user,
+        )
+
+        result = change_work_order_status(
+            work_order_id=self.work_order.id,
+            new_status=WorkOrder.Status.CANCELLED,
+            actor=self.user,
+            comment="Work order cancelled during execution.",
+        )
+
+        self.assertEqual(
+            result.status,
+            WorkOrder.Status.CANCELLED,
+        )
+    
 
 
 class WorkOrderCreationTests(TestCase):

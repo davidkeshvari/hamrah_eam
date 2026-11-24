@@ -1,0 +1,481 @@
+
+{% extends "base.html" %}
+
+{% block title %}
+    ایجاد دستورکار | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / دستورکارها / ایجاد دستورکار
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+    <div>
+        <h1 class="eam-page-title">ایجاد دستورکار</h1>
+        <p class="eam-page-subtitle">
+            ثبت و تعریف دستورکار جدید در سیستم مدیریت نگهداری و تعمیرات
+        </p>
+    </div>
+
+    <div class="eam-page-actions">
+        <a href="{% url 'work_management:work_order_list' %}"
+           class="eam-button eam-button-secondary">
+            بازگشت به فهرست
+        </a>
+    </div>
+</div>
+
+<form method="post" class="eam-form">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+        <div class="eam-message eam-message-error">
+            {{ form.non_field_errors }}
+        </div>
+    {% endif %}
+
+    <div class="eam-card">
+        <div class="eam-card-header">
+            <h2>اطلاعات عمومی</h2>
+        </div>
+
+        <div class="eam-card-body">
+            <div class="eam-form-grid">
+
+                <div class="eam-form-group">
+                    <label for="{{ form.site.id_for_label }}">
+                        سایت <span class="required">*</span>
+                    </label>
+                    {{ form.site }}
+                    {{ form.site.errors }}
+                </div>
+
+                <div class="eam-form-group">
+                    <label for="{{ form.title.id_for_label }}">
+                        عنوان دستورکار <span class="required">*</span>
+                    </label>
+                    {{ form.title }}
+                    {{ form.title.errors }}
+                </div>
+
+                <div class="eam-form-group">
+                    <label for="{{ form.work_type.id_for_label }}">
+                        نوع کار
+                    </label>
+                    {{ form.work_type }}
+                    {{ form.work_type.errors }}
+                </div>
+
+                <div class="eam-form-group">
+                    <label for="{{ form.priority.id_for_label }}">
+                        اولویت
+                    </label>
+                    {{ form.priority }}
+                    {{ form.priority.errors }}
+                </div>
+
+                <div class="eam-form-group eam-form-group-full">
+                    <label for="{{ form.description.id_for_label }}">
+                        شرح دستورکار
+                    </label>
+                    {{ form.description }}
+                    {{ form.description.errors }}
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="eam-card">
+        <div class="eam-card-header">
+            <h2>اطلاعات فنی و تجهیز</h2>
+        </div>
+
+        <div class="eam-card-body">
+            <div class="eam-form-grid">
+
+                <div class="eam-form-group">
+                    <label for="{{ form.equipment.id_for_label }}">
+                        تجهیز
+                    </label>
+                    {{ form.equipment }}
+                    {{ form.equipment.errors }}
+                    <small>
+                        ابتدا سایت را انتخاب کنید.
+                    </small>
+                </div>
+
+                <div class="eam-form-group">
+                    <label for="{{ form.functional_location.id_for_label }}">
+                        موقعیت عملیاتی
+                    </label>
+                    {{ form.functional_location }}
+                    {{ form.functional_location.errors }}
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="eam-card">
+        <div class="eam-card-header">
+            <h2>زمان‌بندی برنامه‌ریزی‌شده</h2>
+        </div>
+
+        <div class="eam-card-body">
+            <div class="eam-form-grid">
+
+                <div class="eam-form-group">
+                    <label for="{{ form.planned_start.id_for_label }}">
+                        شروع برنامه‌ریزی‌شده
+                    </label>
+                    {{ form.planned_start }}
+                    {{ form.planned_start.errors }}
+                </div>
+
+                <div class="eam-form-group">
+                    <label for="{{ form.planned_end.id_for_label }}">
+                        پایان برنامه‌ریزی‌شده
+                    </label>
+                    {{ form.planned_end }}
+                    {{ form.planned_end.errors }}
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div class="eam-form-actions">
+        <button type="submit" class="eam-button eam-button-primary">
+            ذخیره دستورکار
+        </button>
+
+        <a href="{% url 'work_management:work_order_list' %}"
+           class="eam-button eam-button-secondary">
+            انصراف
+        </a>
+    </div>
+
+</form>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const siteSelect = document.getElementById("id_site");
+    const equipmentSelect = document.getElementById("id_equipment");
+    const locationSelect = document.getElementById("id_functional_location");
+
+    const departmentSelect =
+        document.getElementById("id_execution_department");
+
+    const supervisorSelect =
+        document.getElementById("id_maintenance_supervisor");
+
+    const finalApproverSelect =
+        document.getElementById("id_final_approver");
+
+    const optionsUrl =
+        "{% url 'work_management:work_order_related_options' %}";
+
+
+    function resetSelect(select, placeholder) {
+        if (!select) return;
+
+        select.innerHTML = "";
+        select.add(new Option(placeholder, ""));
+    }
+
+
+    function disableSelect(select) {
+        if (select) {
+            select.disabled = true;
+        }
+    }
+
+
+    function enableSelect(select) {
+        if (select) {
+            select.disabled = false;
+        }
+    }
+
+
+    function setSelectOptions(select, items, placeholder) {
+        if (!select) return;
+
+        resetSelect(select, placeholder);
+
+        items.forEach(function (item) {
+            select.add(new Option(item.label, item.id));
+        });
+
+        enableSelect(select);
+    }
+
+
+    async function loadSiteOptions(siteId) {
+
+        resetSelect(equipmentSelect, "---------");
+        resetSelect(locationSelect, "---------");
+        resetSelect(departmentSelect, "---------");
+        resetSelect(supervisorSelect, "---------");
+        resetSelect(finalApproverSelect, "---------");
+
+        disableSelect(equipmentSelect);
+        disableSelect(locationSelect);
+        disableSelect(departmentSelect);
+        disableSelect(supervisorSelect);
+        disableSelect(finalApproverSelect);
+
+        if (!siteId) {
+            return;
+        }
+
+        try {
+            const url = new URL(
+                optionsUrl,
+                window.location.origin
+            );
+
+            url.searchParams.set("site", siteId);
+
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                throw new Error(
+                    "خطا در دریافت اطلاعات سایت"
+                );
+            }
+
+            const data = await response.json();
+
+
+            // تجهیزات
+            data.equipment.forEach(function (item) {
+                const option = new Option(
+                    item.label,
+                    item.id
+                );
+
+                option.dataset.locationId =
+                    item.functional_location_id;
+
+                equipmentSelect.add(option);
+            });
+
+            enableSelect(equipmentSelect);
+
+
+            // موقعیت‌های عملیاتی
+            data.functional_locations.forEach(function (item) {
+                locationSelect.add(
+                    new Option(
+                        item.label,
+                        item.id
+                    )
+                );
+            });
+
+            enableSelect(locationSelect);
+
+
+            // واحدهای مجری
+            data.execution_departments.forEach(function (item) {
+                departmentSelect.add(
+                    new Option(
+                        item.label,
+                        item.id
+                    )
+                );
+            });
+
+            enableSelect(departmentSelect);
+
+
+            // تأییدکنندگان نهایی
+            data.final_approvers.forEach(function (item) {
+                finalApproverSelect.add(
+                    new Option(
+                        item.label,
+                        item.id
+                    )
+                );
+            });
+
+            enableSelect(finalApproverSelect);
+
+        } catch (error) {
+            console.error(error);
+
+            alert(
+                "دریافت اطلاعات سایت با خطا مواجه شد."
+            );
+        }
+    }
+
+
+    async function loadMaintenanceSupervisors(
+        siteId,
+        departmentId
+    ) {
+
+        resetSelect(
+            supervisorSelect,
+            "---------"
+        );
+
+        disableSelect(supervisorSelect);
+
+        if (!siteId || !departmentId) {
+            return;
+        }
+
+        try {
+            const url = new URL(
+                optionsUrl,
+                window.location.origin
+            );
+
+            url.searchParams.set(
+                "site",
+                siteId
+            );
+
+            url.searchParams.set(
+                "department",
+                departmentId
+            );
+
+            const response = await fetch(url);
+
+            if (!response.ok) {
+                throw new Error(
+                    "خطا در دریافت سرپرستان"
+                );
+            }
+
+            const data = await response.json();
+
+            const supervisors =
+                data.maintenance_supervisors || [];
+
+
+            if (supervisors.length === 0) {
+
+                supervisorSelect.add(
+                    new Option(
+                        "سرپرست فعالی برای این واحد وجود ندارد",
+                        ""
+                    )
+                );
+
+                enableSelect(supervisorSelect);
+
+                return;
+            }
+
+
+            supervisors.forEach(function (item) {
+
+                supervisorSelect.add(
+                    new Option(
+                        item.label,
+                        item.id
+                    )
+                );
+
+            });
+
+            enableSelect(supervisorSelect);
+
+
+            // اگر دقیقاً یک سرپرست وجود دارد
+            // به صورت خودکار انتخاب شود.
+            if (supervisors.length === 1) {
+
+                supervisorSelect.value =
+                    supervisors[0].id;
+
+            }
+
+        } catch (error) {
+
+            console.error(error);
+
+            alert(
+                "دریافت سرپرستان واحد با خطا مواجه شد."
+            );
+        }
+    }
+
+
+    // تغییر سایت
+    siteSelect.addEventListener(
+        "change",
+        function () {
+
+            loadSiteOptions(
+                this.value
+            );
+        }
+    );
+
+
+    // تغییر واحد مجری
+    departmentSelect.addEventListener(
+        "change",
+        function () {
+
+            loadMaintenanceSupervisors(
+                siteSelect.value,
+                this.value
+            );
+        }
+    );
+
+
+    // انتخاب تجهیزات
+    equipmentSelect.addEventListener(
+        "change",
+        function () {
+
+            const selectedOption =
+                equipmentSelect.options[
+                    equipmentSelect.selectedIndex
+                ];
+
+            if (
+                !selectedOption ||
+                !selectedOption.value
+            ) {
+                return;
+            }
+
+            const locationId =
+                selectedOption.dataset.locationId;
+
+            if (locationId) {
+
+                locationSelect.value =
+                    locationId;
+
+            }
+
+        }
+    );
+
+
+    // بارگذاری اولیه در صورت وجود Site
+    if (siteSelect.value) {
+
+        loadSiteOptions(
+            siteSelect.value
+        );
+
+    }
+
+});
+</script>
+
+{% endblock %}

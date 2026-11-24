@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}
+    ثبت مصرف ماده / قطعه
+{% endblock %}
+
+{% block breadcrumb %}
+    مدیریت کار / فعالیت‌های تعمیراتی / ثبت مصرف ماده
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+    <div>
+        <h1>ثبت مصرف ماده / قطعه</h1>
+
+        <p>
+            دستورکار:
+            {{ task.work_order.work_order_number }}
+            -
+            فعالیت:
+            {{ task.title }}
+        </p>
+    </div>
+</div>
+
+<div class="eam-card eam-form-card">
+
+    <div class="eam-card-header">
+        <h2>اطلاعات ماده / قطعه</h2>
+    </div>
+
+    {% if form.non_field_errors %}
+        <div class="eam-form-error">
+            {{ form.non_field_errors }}
+        </div>
+    {% endif %}
+
+    <form method="post">
+        {% csrf_token %}
+
+        {% for field in form %}
+            <div class="eam-form-field">
+                {{ field.label_tag }}
+                {{ field }}
+
+                {% if field.help_text %}
+                    <div class="eam-detail-label">
+                        {{ field.help_text }}
+                    </div>
+                {% endif %}
+
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <div class="eam-form-actions">
+
+            <button
+                type="submit"
+                class="eam-button eam-button-primary"
+            >
+                ثبت مصرف
+            </button>
+
+            <a
+                href="{% url 'maintenance:task_detail' task.pk %}"
+                class="eam-button eam-button-secondary"
+            >
+                انصراف
+            </a>
+
+        </div>
+    </form>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}
+    PM Plans | Hamrah EAM
+{% endblock %}
+{% block breadcrumb %}
+    نگهداری و تعمیرات / برنامه‌های PM
+{% endblock %}
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            Preventive Maintenance Plans
+        </h1>
+
+        <div class="eam-page-subtitle">
+            PM Plan Management
+        </div>
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <h2 class="eam-card-title">
+        Schedule Summary
+    </h2>
+
+    <div>
+
+        <strong>All:</strong>
+        {{ schedule_statuses|length }}
+
+        &nbsp; | &nbsp;
+
+        <strong>Upcoming:</strong>
+        {{ schedule_counts.UPCOMING }}
+
+        &nbsp; | &nbsp;
+
+        <strong>Due:</strong>
+        {{ schedule_counts.DUE }}
+
+        &nbsp; | &nbsp;
+
+        <strong>Overdue:</strong>
+        {{ schedule_counts.OVERDUE }}
+
+    </div>
+
+
+    <br>
+
+
+    <div>
+
+        <strong>Schedule Filter:</strong>
+
+        &nbsp;
+
+        <a
+            href="?schedule=ALL"
+            {% if schedule_filter == "ALL" %}
+                style="font-weight: bold;"
+            {% endif %}
+        >
+            All
+        </a>
+
+        &nbsp; | &nbsp;
+
+        <a
+            href="?schedule=UPCOMING"
+            {% if schedule_filter == "UPCOMING" %}
+                style="font-weight: bold;"
+            {% endif %}
+        >
+            Upcoming
+        </a>
+
+        &nbsp; | &nbsp;
+
+        <a
+            href="?schedule=DUE"
+            {% if schedule_filter == "DUE" %}
+                style="font-weight: bold;"
+            {% endif %}
+        >
+            Due
+        </a>
+
+        &nbsp; | &nbsp;
+
+        <a
+            href="?schedule=OVERDUE"
+            {% if schedule_filter == "OVERDUE" %}
+                style="font-weight: bold;"
+            {% endif %}
+        >
+            Overdue
+        </a>
+
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Site</th>
+                    <th>Status</th>
+                    <th>Schedule</th>
+                    <th>Action</th>
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for pm_plan in pm_plans %}
+
+                <tr>
+
+                    <td>
+                        {{ pm_plan.code }}
+                    </td>
+
+
+                    <td>
+                        {{ pm_plan.name }}
+                    </td>
+
+
+                    <td>
+                        {{ pm_plan.site.name }}
+                    </td>
+
+
+                    <td>
+
+                        {% if pm_plan.is_active %}
+
+                            <span class="eam-status">
+                                Active
+                            </span>
+
+                        {% else %}
+
+                            <span class="eam-status">
+                                Inactive
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+
+                    <td>
+
+                        {% if pm_plan.schedule %}
+
+                            {% if pm_plan.schedule.status == "UPCOMING" %}
+
+                                <span class="eam-status">
+                                    UPCOMING
+                                </span>
+
+                            {% elif pm_plan.schedule.status == "DUE" %}
+
+                                <span class="eam-status">
+                                    DUE
+                                </span>
+
+                            {% elif pm_plan.schedule.status == "OVERDUE" %}
+
+                                <span class="eam-status">
+                                    OVERDUE
+                                </span>
+
+                            {% else %}
+
+                                {{ pm_plan.schedule.status }}
+
+                            {% endif %}
+
+                            <br>
+
+                            <small>
+                                Due: {{ pm_plan.schedule.due_date }}
+                            </small>
+
+                        {% else %}
+
+                            <span class="eam-status">
+                                -
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+
+                    <td>
+
+                        <a
+                            href="{% url 'preventive_maintenance:pm_plan_detail' pm_plan.pk %}"
+                            class="eam-button eam-button-secondary"
+                        >
+                            View
+                        </a>
+
+                    </td>
+
+                </tr>
+
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="6" class="empty">
+                        No PM Plans found.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}
