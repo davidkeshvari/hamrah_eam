@@ -426,7 +426,6 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from work_orders.models import WorkOrder, WorkOrderStatusHistory
-
 def validate_work_order_closure(work_order):
     errors = {}
 
@@ -437,7 +436,6 @@ def validate_work_order_closure(work_order):
             "برای بستن Work Order حداقل یک وظیفه تعمیراتی باید وجود داشته باشد."
         )
     else:
-        # تمام Taskها باید Completed باشند
         incomplete_tasks = tasks.exclude(status="COMPLETED")
 
         if incomplete_tasks.exists():
@@ -445,36 +443,35 @@ def validate_work_order_closure(work_order):
                 "تمام وظایف تعمیراتی باید قبل از بستن Work Order تکمیل شده باشند."
             )
 
-        # تمام Taskها باید Execution Report داشته باشند
-        tasks_without_report = []
-
-        # Report باید دارای شرح کار انجام‌شده نیز باشد
+        tasks_without_final_approval = []
         tasks_with_empty_work_performed = []
 
         for task in tasks:
-            reports = task.execution_reports.all()
+            approved_reports = (
+                task.execution_reports.filter(
+                    status=WorkOrderTaskExecutionReport.Status.FINAL_APPROVED
+                )
+            )
 
-            if not reports.exists():
-                tasks_without_report.append(task)
+            if not approved_reports.exists():
+                tasks_without_final_approval.append(task)
                 continue
 
-            if not any(
-                report.work_performed.strip()
-                for report in reports
-            ):
+            if not approved_reports.filter(
+                work_performed__regex=r"\S"
+            ).exists():
                 tasks_with_empty_work_performed.append(task)
 
-        if tasks_without_report:
+        if tasks_without_final_approval:
             errors["execution_report"] = (
-                "برای تمام وظایف تعمیراتی باید گزارش اجرای تعمیر ثبت شده باشد."
+                "برای تمام وظایف تعمیراتی باید حداقل یک گزارش با تأیید نهایی ثبت شده باشد."
             )
 
         if tasks_with_empty_work_performed:
             errors["work_performed"] = (
-                "گزارش اجرای تعمیر باید شامل شرح کار انجام‌شده باشد."
+                "گزارش تأییدشده نهایی باید شامل شرح کار انجام‌شده باشد."
             )
 
-    # فقط COMPLETED قابل تبدیل به CLOSED است
     if work_order.status != "COMPLETED":
         errors["status"] = (
             "فقط Work Order با وضعیت COMPLETED می‌تواند بسته شود."
@@ -484,7 +481,6 @@ def validate_work_order_closure(work_order):
         raise ValidationError(errors)
 
     return True
-
 @transaction.atomic
 def close_work_order(work_order, actor=None, comment=""):
     validate_work_order_closure(work_order)
@@ -515,14 +511,46 @@ from django.utils import timezone
 
 from .models import WorkOrderTaskExecutionReport
 
-
 @transaction.atomic
 def create_task_execution_report(
-    *,
-    task,
-    actor,
-    cleaned_data,
-):
+        *,
+        task,
+        actor,
+        cleaned_data,
+    ):
+    task = (
+        WorkOrderTask.objects
+        .select_for_update()
+        .select_related("work_order")
+        .get(pk=task.pk)
+    )
+
+    last_report = (
+        WorkOrderTaskExecutionReport.objects
+        .filter(task=task)
+        .order_by("-submission_round")
+        .first()
+    )
+
+    if last_report:
+        allowed_statuses = [
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_RETURNED,
+            WorkOrderTaskExecutionReport.Status.FINAL_RETURNED,
+        ]
+
+        if last_report.status not in allowed_statuses:
+            raise ValidationError(
+                "برای این فعالیت گزارش دیگری در گردش است یا گزارش قبلی تأیید نهایی شده است."
+            )
+
+    last_round = (
+        last_report.submission_round
+        if last_report
+        else 0
+    )
+
+    submission_round = last_round + 1
+
     report_number = (
         f"ER-{timezone.now():%Y%m%d}-"
         f"{uuid.uuid4().hex[:8].upper()}"
@@ -532,11 +560,175 @@ def create_task_execution_report(
         task=task,
         report_number=report_number,
         reported_by=actor,
+        submission_round=submission_round,
+        status=WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        submitted_at=timezone.now(),
         **cleaned_data,
     )
 
     return report
 
+
+
+
+@transaction.atomic
+def review_task_execution_report_by_supervisor(
+        *,
+        report_id,
+        actor,
+        approve,
+        comment="",
+    ):
+    try:
+        report = (
+            WorkOrderTaskExecutionReport.objects
+            .select_for_update()
+            .select_related(
+                "task",
+                "task__work_order",
+            )
+            .get(pk=report_id)
+        )
+    except WorkOrderTaskExecutionReport.DoesNotExist:
+        raise ValidationError("گزارش اجرای فعالیت یافت نشد.")
+
+    check_actor_permission(
+        actor,
+        "maintenance.view_task_performance_report",
+    )
+
+    check_actor_site_access(
+        actor,
+        report.task.work_order.site_id,
+    )
+
+    work_order = report.task.work_order
+
+    if (
+        work_order.maintenance_supervisor_id != actor.pk
+    ):
+        raise ValidationError(
+            "فقط سرپرست نگهداری تعیین‌شده برای این دستورکار "
+            "می‌تواند گزارش را بررسی کند."
+        )
+
+    if report.status != WorkOrderTaskExecutionReport.Status.SUBMITTED:
+        raise ValidationError(
+            "فقط گزارش‌های ارسال‌شده قابل بررسی توسط سرپرست هستند."
+        )
+
+    if not approve and not comment.strip():
+        raise ValidationError(
+            "در صورت برگشت گزارش، ثبت نظر سرپرست الزامی است."
+        )
+
+    now = timezone.now()
+
+    report.supervisor_reviewed_by = actor
+    report.supervisor_reviewed_at = now
+    report.supervisor_comment = comment.strip()
+
+    if approve:
+        report.status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+        )
+    else:
+        report.status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_RETURNED
+        )
+
+    report.save(
+        update_fields=[
+            "status",
+            "supervisor_reviewed_by",
+            "supervisor_reviewed_at",
+            "supervisor_comment",
+            "updated_at",
+        ]
+    )
+
+    return report
+
+@transaction.atomic
+def review_task_execution_report_by_final_approver(
+        *,
+        report_id,
+        actor,
+        approve,
+        comment="",
+    ):
+    try:
+        report = (
+            WorkOrderTaskExecutionReport.objects
+            .select_for_update()
+            .select_related(
+                "task",
+                "task__work_order",
+            )
+            .get(pk=report_id)
+        )
+    except WorkOrderTaskExecutionReport.DoesNotExist:
+        raise ValidationError("گزارش اجرای فعالیت یافت نشد.")
+
+    check_actor_permission(
+        actor,
+        "maintenance.view_task_performance_report",
+    )
+
+    check_actor_site_access(
+        actor,
+        report.task.work_order.site_id,
+    )
+
+    work_order = report.task.work_order
+
+    if work_order.final_approver_id != actor.pk:
+        raise ValidationError(
+            "فقط تأییدکننده نهایی تعیین‌شده برای این دستورکار "
+            "می‌تواند گزارش را بررسی کند."
+        )
+
+    if (
+        report.status
+        != WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+    ):
+        raise ValidationError(
+            "فقط گزارش‌های تأییدشده توسط سرپرست، "
+            "قابل بررسی نهایی هستند."
+        )
+
+    if not approve and not comment.strip():
+        raise ValidationError(
+            "در صورت برگشت گزارش، ثبت نظر تأییدکننده نهایی الزامی است."
+        )
+
+    now = timezone.now()
+
+    report.final_reviewed_by = actor
+    report.final_reviewed_at = now
+    report.final_comment = comment.strip()
+
+    if approve:
+        report.status = (
+            WorkOrderTaskExecutionReport.Status.FINAL_APPROVED
+        )
+    else:
+        report.status = (
+            WorkOrderTaskExecutionReport.Status.FINAL_RETURNED
+        )
+
+    report.save(
+        update_fields=[
+            "status",
+            "final_reviewed_by",
+            "final_reviewed_at",
+            "final_comment",
+            "updated_at",
+        ]
+    )
+
+    return report
+    
 @transaction.atomic
 def create_task_labor_entry(
     *,

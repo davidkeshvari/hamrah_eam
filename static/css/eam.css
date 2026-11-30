@@ -1846,3 +1846,379 @@ p {
     }
 
 }
+
+/* =========================================================
+   Admin Home Dashboard
+   ========================================================= */
+
+.eam-admin-section-title {
+    margin: 25px 0 12px;
+    padding-right: 10px;
+    border-right: 3px solid var(--eam-primary);
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--eam-text);
+}
+
+.eam-admin-kpi {
+    display: block;
+    min-width: 0;
+    padding: 18px;
+    background: #fff;
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius-lg);
+    box-shadow: var(--eam-shadow);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.eam-admin-kpi:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--eam-shadow-medium);
+}
+
+.eam-admin-kpi-label {
+    color: var(--eam-text-muted);
+    font-size: 12px;
+}
+
+.eam-admin-kpi-value {
+    margin: 8px 0;
+    color: var(--eam-primary);
+    font-size: 30px;
+    font-weight: bold;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.eam-admin-kpi-footer {
+    padding-top: 8px;
+    border-top: 1px solid var(--eam-border-light);
+    color: var(--eam-text-muted);
+    font-size: 10px;
+}
+
+.eam-admin-status-card {
+    padding: 17px;
+    background: #fff;
+    border: 1px solid var(--eam-border);
+    border-radius: var(--eam-radius-lg);
+    box-shadow: var(--eam-shadow);
+}
+
+.eam-admin-status-label {
+    color: var(--eam-text-muted);
+    font-size: 12px;
+}
+
+.eam-admin-status-value {
+    margin: 7px 0 10px;
+    font-size: 27px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.eam-admin-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.eam-admin-shortcut {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 15px 17px;
+    background: #fff;
+    border: 1px solid var(--eam-border);
+    border-right: 3px solid var(--eam-primary);
+    border-radius: var(--eam-radius);
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.eam-admin-shortcut:hover {
+    background: var(--eam-primary-light);
+    border-color: #b8d8e3;
+}
+
+.eam-admin-shortcut strong {
+    color: var(--eam-text);
+    font-size: 12px;
+}
+
+.eam-admin-shortcut span {
+    color: var(--eam-text-muted);
+    font-size: 10px;
+}
+
+.eam-admin-two-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 20px;
+}
+
+.eam-admin-two-columns .eam-card {
+    min-width: 0;
+}
+
+.eam-admin-recent-card {
+    margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+    .eam-admin-shortcuts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .eam-admin-two-columns {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .eam-admin-shortcuts {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* =========================================================
+   23. Enhanced Sidebar - IFS Applications 10 Inspired
+   ========================================================= */
+
+:root {
+    --eam-sidebar-width: 270px;
+    --eam-sidebar-bg: #263746;
+    --eam-sidebar-dark: #1e2d3a;
+    --eam-sidebar-hover: #344b5d;
+    --eam-sidebar-active: #176b87;
+    --eam-sidebar-text: #dce5ec;
+    --eam-sidebar-muted: #9eafbd;
+    --eam-sidebar-icon: #aebfca;
+}
+
+/* Sidebar container */
+
+.eam-sidebar {
+    flex: 0 0 var(--eam-sidebar-width);
+    width: var(--eam-sidebar-width);
+    background: var(--eam-sidebar-bg);
+    border-left: 1px solid rgba(255,255,255,0.06);
+    box-shadow: -3px 0 12px rgba(20,35,48,0.10);
+}
+
+/* Application identity */
+
+.eam-logo {
+    position: relative;
+    padding: 23px 21px 20px;
+    background: var(--eam-sidebar-dark);
+    border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+
+.eam-logo::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 4px;
+    height: 100%;
+    background: var(--eam-primary);
+}
+
+.eam-logo-title {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.eam-logo-subtitle {
+    margin-top: 3px;
+    color: #aebfca;
+    font-size: 10px;
+    letter-spacing: 0.4px;
+}
+
+/* Navigation area */
+
+.eam-nav {
+    padding: 17px 12px 28px;
+    scrollbar-width: thin;
+    scrollbar-color: #526575 transparent;
+}
+
+.eam-nav::-webkit-scrollbar {
+    width: 5px;
+}
+
+.eam-nav::-webkit-scrollbar-thumb {
+    background: #526575;
+    border-radius: 10px;
+}
+
+/* Navigation groups */
+
+.eam-nav-section {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+
+    margin: 24px 9px 9px;
+    padding: 0 8px 8px;
+
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+
+    color: var(--eam-sidebar-muted);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.eam-nav-section:first-child {
+    margin-top: 4px;
+}
+
+.eam-nav-section::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    flex: 0 0 5px;
+    border-radius: 50%;
+    background: #6e899a;
+}
+
+/* Navigation links */
+
+.eam-nav-item {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    gap: 11px;
+
+    min-height: 42px;
+    padding: 8px 13px;
+    margin-bottom: 3px;
+
+    border: 1px solid transparent;
+    border-radius: 5px;
+
+    color: var(--eam-sidebar-text);
+    font-size: 12px;
+    font-weight: 400;
+
+    transition:
+        background 0.16s ease,
+        color 0.16s ease,
+        border-color 0.16s ease;
+}
+
+/* Icon wrapper */
+
+.eam-nav-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+
+    color: var(--eam-sidebar-icon);
+}
+
+.eam-nav-icon svg {
+    display: block;
+    width: 17px;
+    height: 17px;
+
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Link label */
+
+.eam-nav-label {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Hover */
+
+.eam-nav-item:hover {
+    background: var(--eam-sidebar-hover);
+    border-color: rgba(255,255,255,0.04);
+    color: #ffffff;
+}
+
+.eam-nav-item:hover .eam-nav-icon {
+    color: #ffffff;
+}
+
+/* Active item */
+
+.eam-nav-item.active {
+    background: var(--eam-sidebar-active);
+    border-color: rgba(255,255,255,0.08);
+
+    color: #ffffff;
+    font-weight: 700;
+
+    box-shadow: none;
+}
+
+.eam-nav-item.active::before {
+    content: "";
+    position: absolute;
+    top: 7px;
+    bottom: 7px;
+    right: 0;
+
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+
+    background: #a6e0ef;
+}
+
+.eam-nav-item.active .eam-nav-icon {
+    color: #ffffff;
+}
+
+/* Keyboard accessibility */
+
+.eam-nav-item:focus-visible {
+    outline: 2px solid #9ed9e9;
+    outline-offset: 2px;
+}
+
+/* Disabled items */
+
+.eam-nav-item.is-disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.eam-nav-item.is-disabled:hover {
+    background: transparent;
+    border-color: transparent;
+    color: var(--eam-sidebar-text);
+}
+
+/* Mobile */
+
+@media (max-width: 760px) {
+    .eam-sidebar {
+        width: min(290px, 85vw);
+        flex-basis: auto;
+    }
+
+    .eam-logo {
+        padding: 22px 20px;
+    }
+
+    .eam-nav {
+        padding-top: 15px;
+    }
+}

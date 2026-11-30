@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}
+افزودن عضویت سازمانی | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+مدیریت سیستم / کاربران / عضویت سازمانی
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+
+        <h1 class="eam-page-title">
+            افزودن عضویت سازمانی
+        </h1>
+
+        <div class="eam-page-subtitle">
+            کاربر: {{ user_object.username }}
+        </div>
+
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>واحد و نقش</h2>
+    </div>
+
+
+    <form method="post">
+
+        {% csrf_token %}
+
+
+        {% if form.non_field_errors %}
+
+            <div class="eam-form-error">
+                {{ form.non_field_errors }}
+            </div>
+
+        {% endif %}
+
+
+        <div class="eam-form-grid">
+
+            {% for field in form %}
+
+                <div>
+
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <small>
+                            {{ field.help_text }}
+                        </small>
+                    {% endif %}
+
+                    {% for error in field.errors %}
+
+                        <div class="eam-form-error">
+                            {{ error }}
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+
+        <div class="eam-form-actions">
+
+            <button
+                type="submit"
+                class="eam-button eam-button-primary"
+            >
+                ذخیره عضویت
+            </button>
+
+            <a
+                href="{% url 'identity:user_edit' user_object.pk %}"
+                class="eam-button eam-button-secondary"
+            >
+                انصراف
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

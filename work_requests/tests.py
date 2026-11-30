@@ -1,10 +1,8 @@
 
 from django.test import TestCase
-from django.core.exceptions import ValidationError
-
 from django.contrib.auth import get_user_model
-
-from organization.models import Organization, Site
+from django.contrib.auth.models import Permission
+from django.core.exceptions import PermissionDenied
 from assets.models import (
     FunctionalLocation,
     EquipmentClass,
@@ -15,7 +13,18 @@ from .models import WorkRequest
 from .models import WorkRequestStatusHistory
 
 User = get_user_model()
-
+from work_requests.services import (
+    change_work_request_status,
+    self_approve_work_request,
+)
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied, ValidationError
+from organization.models import Organization, Site, Department
+from identity.models import UserDepartmentAssignment
+from .services import (
+    change_work_request_status,
+    create_work_request,
+)
 
 class WorkRequestValidationTests(TestCase):
 
@@ -128,7 +137,6 @@ from work_requests.services import (
     create_work_request,
 )
 
-
 class WorkRequestStatusServiceTests(TestCase):
 
     @classmethod
@@ -144,15 +152,141 @@ class WorkRequestStatusServiceTests(TestCase):
             name="Status Test Site",
         )
 
+        cls.production_department = Department.objects.create(
+            site=cls.site,
+            code="PROD",
+            name="Production",
+            name_en="Production",
+        )
+
+        cls.maintenance_department = Department.objects.create(
+            site=cls.site,
+            code="MAINT",
+            name="Maintenance",
+            name_en="Maintenance",
+        )
+
+        # -------------------------------------------------
+        # Production Supervisor
+        # -------------------------------------------------
+        cls.production_supervisor = User.objects.create_user(
+            username="production_supervisor",
+            password="test-password-123",
+        )
+
+        cls._assign_site(
+            cls.production_supervisor,
+            cls.site,
+        )
+
+        cls._assign_department(
+            cls.production_supervisor,
+            cls.production_department,
+            UserDepartmentAssignment.Role.SUPERVISOR,
+        )
+
+        cls._grant_permissions(
+            cls.production_supervisor,
+            "review_workrequest",
+        )
+
+        # -------------------------------------------------
+        # Production Superintendent
+        # -------------------------------------------------
+        cls.production_superintendent = User.objects.create_user(
+            username="production_superintendent",
+            password="test-password-123",
+        )
+
+        cls._assign_site(
+            cls.production_superintendent,
+            cls.site,
+        )
+
+        cls._assign_department(
+            cls.production_superintendent,
+            cls.production_department,
+            UserDepartmentAssignment.Role.MANAGER,
+        )
+
+        cls._grant_permissions(
+            cls.production_superintendent,
+            "approve_workrequest",
+            "return_workrequest",
+            "reject_workrequest",
+        )
+
+        # -------------------------------------------------
+        # Maintenance Method Planning
+        # -------------------------------------------------
+        cls.maintenance_method_planning = User.objects.create_user(
+            username="maintenance_method_planning",
+            password="test-password-123",
+        )
+
+        cls._assign_site(
+            cls.maintenance_method_planning,
+            cls.site,
+        )
+
+        cls._assign_department(
+            cls.maintenance_method_planning,
+            cls.maintenance_department,
+            UserDepartmentAssignment.Role.ENGINEER,
+        )
+
+        cls._grant_permissions(
+            cls.maintenance_method_planning,
+            "convert_workrequest",
+        )
+
+        # -------------------------------------------------
+        # Generic user
+        # -------------------------------------------------
         cls.user = User.objects.create_user(
             username="status_test_user",
             password="test-password-123",
         )
 
+    @classmethod
+    def _assign_site(cls, user, site):
+        from identity.models import UserSiteAccess
+
+        UserSiteAccess.objects.create(
+            user=user,
+            site=site,
+            is_active=True,
+        )
+
+    @classmethod
+    def _assign_department(cls, user, department, role):
+        UserDepartmentAssignment.objects.create(
+            user=user,
+            department=department,
+            role=role,
+            is_primary=True,
+            is_active=True,
+        )
+
+    @classmethod
+    def _grant_permissions(cls, user, *codenames):
+        content_type = (
+            Permission.objects
+            .get(codename="view_workrequest")
+            .content_type
+        )
+
+        permissions = Permission.objects.filter(
+            content_type=content_type,
+            codename__in=codenames,
+        )
+
+        user.user_permissions.add(*permissions)
+
     def setUp(self):
         self.work_request = WorkRequest.objects.create(
             site=self.site,
-            requested_by=self.user,
+            requested_by=self.production_supervisor,
             title="Status Test Request",
             description="Testing status workflow.",
         )
@@ -161,7 +295,7 @@ class WorkRequestStatusServiceTests(TestCase):
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.UNDER_REVIEW,
-            actor=self.user,
+            actor=self.production_supervisor,
             comment="Started review.",
         )
 
@@ -182,21 +316,21 @@ class WorkRequestStatusServiceTests(TestCase):
             change_work_request_status(
                 request_id=self.work_request.id,
                 new_status=WorkRequest.Status.APPROVED,
-                actor=self.user,
+                actor=self.production_superintendent,
             )
 
     def test_rejection_requires_comment(self):
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.UNDER_REVIEW,
-            actor=self.user,
+            actor=self.production_supervisor,
         )
 
         with self.assertRaises(ValidationError):
             change_work_request_status(
                 request_id=self.work_request.id,
                 new_status=WorkRequest.Status.REJECTED,
-                actor=self.user,
+                actor=self.production_superintendent,
                 comment="",
             )
 
@@ -204,13 +338,13 @@ class WorkRequestStatusServiceTests(TestCase):
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.UNDER_REVIEW,
-            actor=self.user,
+            actor=self.production_supervisor,
         )
 
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.REJECTED,
-            actor=self.user,
+            actor=self.production_superintendent,
             comment="Duplicate request.",
         )
 
@@ -236,8 +370,105 @@ class WorkRequestStatusServiceTests(TestCase):
             change_work_request_status(
                 request_id=self.work_request.id,
                 new_status=WorkRequest.Status.CONVERTED,
-                actor=self.user,
+                actor=self.production_supervisor,
             )
+
+    def test_returned_can_go_back_to_under_review(self):
+        # Production Supervisor submits
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.UNDER_REVIEW,
+            actor=self.production_supervisor,
+        )
+
+        # Production Superintendent returns
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.RETURNED,
+            actor=self.production_superintendent,
+            comment="اصلاح اطلاعات درخواست",
+        )
+
+        # Production Supervisor resubmits
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.UNDER_REVIEW,
+            actor=self.production_supervisor,
+            comment="اطلاعات اصلاح شد.",
+        )
+
+        self.work_request.refresh_from_db()
+
+        self.assertEqual(
+            self.work_request.status,
+            WorkRequest.Status.UNDER_REVIEW,
+        )
+
+        self.assertEqual(
+            self.work_request.status_history.count(),
+            3,
+        )
+
+    def test_under_review_to_approved(self):
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.UNDER_REVIEW,
+            actor=self.production_supervisor,
+        )
+
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.APPROVED,
+            actor=self.production_superintendent,
+            comment="تأیید درخواست",
+        )
+
+        self.work_request.refresh_from_db()
+
+        self.assertEqual(
+            self.work_request.status,
+            WorkRequest.Status.APPROVED,
+        )
+
+        self.assertEqual(
+            self.work_request.status_history.count(),
+            2,
+        )
+
+    def test_approved_can_be_converted(self):
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.UNDER_REVIEW,
+            actor=self.production_supervisor,
+        )
+
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.APPROVED,
+            actor=self.production_superintendent,
+            comment="تأیید درخواست",
+        )
+
+        change_work_request_status(
+            request_id=self.work_request.id,
+            new_status=WorkRequest.Status.CONVERTED,
+            actor=self.maintenance_method_planning,
+            comment="تبدیل به دستور کار",
+        )
+
+        self.work_request.refresh_from_db()
+
+        self.assertEqual(
+            self.work_request.status,
+            WorkRequest.Status.CONVERTED,
+        )
+
+        self.assertEqual(
+            self.work_request.status_history.count(),
+            3,
+        )
+
+
 class WorkRequestNumberingTests(TestCase):
 
     @classmethod

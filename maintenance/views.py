@@ -16,6 +16,7 @@ from identity.models import UserSiteAccess
 from maintenance.models import (
     WorkOrderTask,
     WorkOrderTaskTimeSegment,
+    WorkOrderTaskExecutionReport,
 )
 
 from openpyxl import Workbook
@@ -27,11 +28,14 @@ from django.utils import timezone
 from django.db.models import Sum
 from .services import (
     create_task_execution_report,
+    review_task_execution_report_by_supervisor,
+    review_task_execution_report_by_final_approver,
     create_task_labor_entry,
     create_task_material_entry,
     create_task_tool_entry,
     create_task_external_service_entry,
 )
+
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment
 from openpyxl.utils import get_column_letter
@@ -574,8 +578,6 @@ def task_detail(request, pk):
         },
     )
 
-
-
 @login_required
 def task_execution_report_create(request, pk):
     task = get_object_or_404(
@@ -601,21 +603,29 @@ def task_execution_report_create(request, pk):
         form = WorkOrderTaskExecutionReportForm(request.POST)
 
         if form.is_valid():
-            create_task_execution_report(
-                task=task,
-                actor=request.user,
-                cleaned_data=form.cleaned_data,
-            )
+            try:
+                create_task_execution_report(
+                    task=task,
+                    actor=request.user,
+                    cleaned_data=form.cleaned_data,
+                )
 
-            messages.success(
-                request,
-                "گزارش اجرای فعالیت با موفقیت ثبت شد.",
-            )
+                messages.success(
+                    request,
+                    "گزارش اجرای فعالیت با موفقیت ثبت شد.",
+                )
 
-            return redirect(
-                "maintenance:task_detail",
-                pk=task.pk,
-            )
+                return redirect(
+                    "maintenance:task_detail",
+                    pk=task.pk,
+                )
+
+            except ValidationError as exc:
+                messages.error(
+                    request,
+                    "; ".join(exc.messages),
+                )
+
     else:
         form = WorkOrderTaskExecutionReportForm()
 
@@ -626,6 +636,469 @@ def task_execution_report_create(request, pk):
             "task": task,
             "form": form,
         },
+    )
+    
+def _task_execution_report_review(request, report_id, stage):
+    report = get_object_or_404(
+        WorkOrderTaskExecutionReport.objects.select_related(
+            "task",
+            "task__work_order",
+            "task__work_order__site",
+            "reported_by",
+        ),
+        pk=report_id,
+    )
+
+    work_order = report.task.work_order
+
+    # بررسی دسترسی به سایت
+    if not request.user.is_superuser:
+        has_access = UserSiteAccess.objects.filter(
+            user=request.user,
+            site=work_order.site,
+            is_active=True,
+        ).exists()
+
+        if not has_access:
+            raise PermissionDenied
+
+    # تعیین نقش و وضعیت مجاز
+    if stage == "supervisor":
+        if work_order.maintenance_supervisor_id != request.user.pk:
+            raise PermissionDenied
+
+        expected_status = (
+            WorkOrderTaskExecutionReport.Status.SUBMITTED
+        )
+
+        review_service = review_task_execution_report_by_supervisor
+
+    else:
+        if work_order.final_approver_id != request.user.pk:
+            raise PermissionDenied
+
+        expected_status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+        )
+
+        review_service = review_task_execution_report_by_final_approver
+
+    if not request.user.has_perm(
+        "maintenance.view_task_performance_report"
+    ):
+        raise PermissionDenied
+
+    if report.status != expected_status:
+        messages.error(
+            request,
+            "این گزارش در وضعیت فعلی قابل بررسی نیست.",
+        )
+        return redirect(
+            "maintenance:task_detail",
+            pk=report.task_id,
+        )
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        comment = request.POST.get("comment", "").strip()
+
+        if action not in ("approve", "return"):
+            messages.error(request, "عملیات انتخاب‌شده معتبر نیست.")
+
+        else:
+            try:
+                review_service(
+                    report_id=report.pk,
+                    actor=request.user,
+                    approve=(action == "approve"),
+                    comment=comment,
+                )
+
+                messages.success(
+                    request,
+                    "بررسی گزارش با موفقیت ثبت شد.",
+                )
+
+                return redirect(
+                    "maintenance:task_detail",
+                    pk=report.task_id,
+                )
+
+            except ValidationError as exc:
+                messages.error(
+                    request,
+                    "; ".join(exc.messages),
+                )
+
+    return render(
+        request,
+        "maintenance/task_execution_report_review.html",
+        {
+            "report": report,
+            "stage": stage,
+        },
+    )
+
+
+@login_required
+def task_execution_report_supervisor_review(request, report_id):
+    return _task_execution_report_review(
+        request,
+        report_id,
+        "supervisor",
+    )
+
+
+@login_required
+def task_execution_report_final_review(request, report_id):
+    return _task_execution_report_review(
+        request,
+        report_id,
+        "final",
+    )
+
+@login_required
+def task_execution_report_pending_list(request, stage):
+    if stage not in ("supervisor", "final"):
+        raise PermissionDenied
+
+    if not request.user.has_perm(
+        "maintenance.view_task_performance_report"
+    ):
+        raise PermissionDenied
+
+    if stage == "supervisor":
+        status = WorkOrderTaskExecutionReport.Status.SUBMITTED
+        reviewer_field = "task__work_order__maintenance_supervisor"
+        review_url_name = (
+            "maintenance:task_execution_report_supervisor_review"
+        )
+        page_title = "گزارش‌های منتظر بررسی سرپرست"
+
+    else:
+        status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+        )
+        reviewer_field = "task__work_order__final_approver"
+        review_url_name = (
+            "maintenance:task_execution_report_final_review"
+        )
+        page_title = "گزارش‌های منتظر تأیید نهایی"
+
+    reports = (
+        WorkOrderTaskExecutionReport.objects
+        .select_related(
+            "task",
+            "task__work_order",
+            "task__work_order__site",
+            "reported_by",
+        )
+        .filter(
+            status=status,
+            **{reviewer_field: request.user},
+        )
+        .order_by("-submitted_at")
+    )
+
+    if not request.user.is_superuser:
+        accessible_site_ids = UserSiteAccess.objects.filter(
+            user=request.user,
+            is_active=True,
+        ).values_list("site_id", flat=True)
+
+        reports = reports.filter(
+            task__work_order__site_id__in=accessible_site_ids
+        )
+
+    return render(
+        request,
+        "maintenance/task_execution_report_pending_list.html",
+        {
+            "reports": reports,
+            "stage": stage,
+            "review_url_name": review_url_name,
+            "page_title": page_title,
+        },
+    )
+
+
+@login_required
+def task_execution_report_supervisor_pending_list(request):
+    return task_execution_report_pending_list(request, "supervisor")
+
+
+@login_required
+def task_execution_report_final_pending_list(request):
+    return task_execution_report_pending_list(request, "final")
+
+def _task_execution_report_queue(request, stage):
+    if not request.user.has_perm(
+        "maintenance.view_task_performance_report"
+    ):
+        raise PermissionDenied
+
+    if stage == "supervisor":
+        status = WorkOrderTaskExecutionReport.Status.SUBMITTED
+        reviewer_field = "task__work_order__maintenance_supervisor"
+
+    else:
+        status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+        )
+        reviewer_field = "task__work_order__final_approver"
+
+    reports = (
+        WorkOrderTaskExecutionReport.objects
+        .select_related(
+            "task",
+            "task__work_order",
+            "task__work_order__site",
+            "reported_by",
+        )
+        .filter(status=status)
+    )
+
+    if not request.user.is_superuser:
+        reports = reports.filter(
+            **{reviewer_field: request.user},
+            task__work_order__site_id__in=UserSiteAccess.objects.filter(
+                user=request.user,
+                is_active=True,
+            ).values("site_id"),
+        )
+
+    reports = reports.order_by("-submitted_at")
+
+    return render(
+        request,
+        "maintenance/task_execution_report_queue.html",
+        {
+            "reports": reports,
+            "stage": stage,
+        },
+    )
+
+
+@login_required
+def task_execution_report_supervisor_queue(request):
+    return _task_execution_report_queue(request, "supervisor")
+
+
+@login_required
+def task_execution_report_final_queue(request):
+    return _task_execution_report_queue(request, "final")
+
+def _task_execution_report_review(request, report_id, stage):
+
+    report = get_object_or_404(
+        WorkOrderTaskExecutionReport.objects.select_related(
+            "task",
+            "task__work_order",
+            "task__work_order__site",
+            "reported_by",
+        ),
+        pk=report_id,
+    )
+
+    work_order = report.task.work_order
+
+    # بررسی دسترسی سایت
+    if not request.user.is_superuser:
+        has_access = UserSiteAccess.objects.filter(
+            user=request.user,
+            site=work_order.site,
+            is_active=True,
+        ).exists()
+
+        if not has_access:
+            raise PermissionDenied
+
+    # تعیین مرحله بررسی
+    if stage == "supervisor":
+
+        if work_order.maintenance_supervisor_id != request.user.pk:
+            raise PermissionDenied
+
+        expected_status = (
+            WorkOrderTaskExecutionReport.Status.SUBMITTED
+        )
+
+        review_service = review_task_execution_report_by_supervisor
+
+    else:
+
+        if work_order.final_approver_id != request.user.pk:
+            raise PermissionDenied
+
+        expected_status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+        )
+
+        review_service = review_task_execution_report_by_final_approver
+
+    if not request.user.has_perm(
+        "maintenance.view_task_performance_report"
+    ):
+        raise PermissionDenied
+
+    if report.status != expected_status:
+        messages.error(
+            request,
+            "این گزارش در وضعیت فعلی قابل بررسی نیست.",
+        )
+
+        return redirect(
+            "maintenance:task_detail",
+            pk=report.task_id,
+        )
+
+    if request.method == "POST":
+
+        action = request.POST.get("action")
+        comment = request.POST.get("comment", "").strip()
+
+        if action not in ("approve", "return"):
+
+            messages.error(
+                request,
+                "عملیات انتخاب‌شده معتبر نیست.",
+            )
+
+        else:
+
+            try:
+
+                review_service(
+                    report_id=report.pk,
+                    actor=request.user,
+                    approve=(action == "approve"),
+                    comment=comment,
+                )
+
+                messages.success(
+                    request,
+                    "بررسی گزارش با موفقیت ثبت شد.",
+                )
+
+                return redirect(
+                    "maintenance:task_detail",
+                    pk=report.task_id,
+                )
+
+            except ValidationError as exc:
+
+                messages.error(
+                    request,
+                    "; ".join(exc.messages),
+                )
+
+    return render(
+        request,
+        "maintenance/task_execution_report_review.html",
+        {
+            "report": report,
+            "stage": stage,
+        },
+    )
+
+
+@login_required
+def task_execution_report_supervisor_review(request, report_id):
+
+    return _task_execution_report_review(
+        request,
+        report_id,
+        "supervisor",
+    )
+
+
+@login_required
+def task_execution_report_final_review(request, report_id):
+
+    return _task_execution_report_review(
+        request,
+        report_id,
+        "final",
+    )
+
+
+def _task_execution_report_queue(request, stage):
+
+    if not request.user.has_perm(
+        "maintenance.view_task_performance_report"
+    ):
+        raise PermissionDenied
+
+    if stage == "supervisor":
+
+        status = WorkOrderTaskExecutionReport.Status.SUBMITTED
+
+        reviewer_field = (
+            "task__work_order__maintenance_supervisor"
+        )
+
+    else:
+
+        status = (
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED
+        )
+
+        reviewer_field = (
+            "task__work_order__final_approver"
+        )
+
+    reports = (
+        WorkOrderTaskExecutionReport.objects
+        .select_related(
+            "task",
+            "task__work_order",
+            "task__work_order__site",
+            "reported_by",
+        )
+        .filter(status=status)
+    )
+
+    if not request.user.is_superuser:
+
+        reports = reports.filter(
+            **{
+                reviewer_field: request.user,
+            },
+            task__work_order__site_id__in=(
+                UserSiteAccess.objects.filter(
+                    user=request.user,
+                    is_active=True,
+                ).values("site_id")
+            ),
+        )
+
+    reports = reports.order_by("-submitted_at")
+
+    return render(
+        request,
+        "maintenance/task_execution_report_queue.html",
+        {
+            "reports": reports,
+            "stage": stage,
+        },
+    )
+
+
+@login_required
+def task_execution_report_supervisor_queue(request):
+
+    return _task_execution_report_queue(
+        request,
+        "supervisor",
+    )
+
+
+@login_required
+def task_execution_report_final_queue(request):
+
+    return _task_execution_report_queue(
+        request,
+        "final",
     )
 
 @login_required

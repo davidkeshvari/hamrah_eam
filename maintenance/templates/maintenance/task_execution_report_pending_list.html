@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ page_title }}</title>
+</head>
+
+<body>
+
+<h1>{{ page_title }}</h1>
+
+{% if messages %}
+    {% for message in messages %}
+        <p>{{ message }}</p>
+    {% endfor %}
+{% endif %}
+
+<table border="1" cellpadding="8">
+    <thead>
+        <tr>
+            <th>شماره گزارش</th>
+            <th>دستورکار</th>
+            <th>فعالیت</th>
+            <th>سایت</th>
+            <th>ثبت‌کننده</th>
+            <th>تاریخ ارسال</th>
+            <th>عملیات</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {% for report in reports %}
+            <tr>
+                <td>{{ report.report_number }}</td>
+
+                <td>
+                    {{ report.task.work_order.work_order_number }}
+                </td>
+
+                <td>{{ report.task.title }}</td>
+
+                <td>{{ report.task.work_order.site.name }}</td>
+
+                <td>{{ report.reported_by.username }}</td>
+
+                <td>{{ report.submitted_at|date:"Y/m/d H:i" }}</td>
+
+                <td>
+                    <a href="{% url review_url_name report.pk %}">
+                        بررسی گزارش
+                    </a>
+                </td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="7">
+                    گزارشی برای بررسی وجود ندارد.
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+</body>
+</html>

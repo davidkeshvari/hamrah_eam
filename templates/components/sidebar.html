@@ -3,71 +3,79 @@
 
     <!-- Application Identity -->
     <div class="eam-logo">
-        <div class="eam-logo-title">
-            Hamrah EAM
-        </div>
+        <div class="eam-logo-title">Hamrah EAM</div>
         <div class="eam-logo-subtitle">
             Enterprise Asset Management
         </div>
     </div>
 
-    <!-- Main Navigation -->
     <nav class="eam-nav" aria-label="منوی اصلی">
 
         <!-- General -->
-        <div class="eam-nav-section">
-            عمومی
-        </div>
+        <div class="eam-nav-section">عمومی</div>
 
-        <span class="eam-nav-item is-disabled"
-              aria-disabled="true"
-              title="داشبورد هنوز پیاده‌سازی نشده است">
-            داشبورد
-        </span>
+        
+            <a
+                href="{% url 'dashboard:dashboard' %}"
+                class="eam-nav-item{% if request.resolver_match.view_name == 'dashboard:dashboard' %} active{% endif %}"
+                {% if request.resolver_match.view_name == 'dashboard:dashboard' %}aria-current="page"{% endif %}
+            >
+                <span class="eam-nav-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3" y="3" width="8" height="8" rx="1"/>
+                        <rect x="13" y="3" width="8" height="5" rx="1"/>
+                        <rect x="13" y="10" width="8" height="11" rx="1"/>
+                        <rect x="3" y="13" width="8" height="8" rx="1"/>
+                    </svg>
+                </span>
+                <span class="eam-nav-label">داشبورد مدیریت</span>
+            </a>
+
 
 
         <!-- Work Management -->
-        <div class="eam-nav-section">
-            مدیریت کار
-            <a href="{% url 'work_management:maintenance_dashboard' %}">
-                داشبورد تعمیرات
-            </a>
-        </div>
+        <div class="eam-nav-section">مدیریت کار</div>
+
+        <a
+            href="{% url 'work_management:maintenance_dashboard' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:maintenance_dashboard' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:maintenance_dashboard' %}aria-current="page"{% endif %}
+        >
+            داشبورد تعمیرات
+        </a>
 
         <a
             href="{% url 'work_management:work_request_list' %}"
-            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_request_list' %} active{% endif %}"
-            {% if request.resolver_match.view_name == 'work_management:work_request_list' %}aria-current="page"{% endif %}
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_request_list' or request.resolver_match.view_name == 'work_management:work_request_detail' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:work_request_list' or request.resolver_match.view_name == 'work_management:work_request_detail' %}aria-current="page"{% endif %}
         >
             درخواست‌های کار
         </a>
 
         <a
             href="{% url 'work_management:work_order_list' %}"
-            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_order_list' %} active{% endif %}"
-            {% if request.resolver_match.view_name == 'work_management:work_order_list' %}aria-current="page"{% endif %}
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_order_list' or request.resolver_match.view_name == 'work_management:work_order_create' or request.resolver_match.view_name == 'work_management:work_order_detail' or request.resolver_match.view_name == 'work_management:work_order_action' or request.resolver_match.view_name == 'maintenance:work_order_detail' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:work_order_list' or request.resolver_match.view_name == 'work_management:work_order_create' or request.resolver_match.view_name == 'work_management:work_order_detail' or request.resolver_match.view_name == 'work_management:work_order_action' or request.resolver_match.view_name == 'maintenance:work_order_detail' %}aria-current="page"{% endif %}
         >
             دستورکارها
         </a>
 
         <a
             href="{% url 'work_management:work_task_list' %}"
-            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_task_list' %} active{% endif %}"
-            {% if request.resolver_match.view_name == 'work_management:work_task_list' %}aria-current="page"{% endif %}
+            class="eam-nav-item{% if request.resolver_match.view_name == 'work_management:work_task_list' or request.resolver_match.view_name == 'maintenance:task_detail' or request.resolver_match.view_name == 'maintenance:task_start' or request.resolver_match.view_name == 'maintenance:task_pause' or request.resolver_match.view_name == 'maintenance:task_resume' or request.resolver_match.view_name == 'maintenance:task_complete' or request.resolver_match.view_name == 'maintenance:task_execution_report_create' or request.resolver_match.view_name == 'maintenance:task_labor_entry_create' or request.resolver_match.view_name == 'maintenance:task_material_entry_create' or request.resolver_match.view_name == 'maintenance:task_tool_entry_create' or request.resolver_match.view_name == 'maintenance:task_external_service_entry_create' or request.resolver_match.view_name == 'maintenance:task_assign' or request.resolver_match.view_name == 'maintenance:task_skip' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'work_management:work_task_list' or request.resolver_match.view_name == 'maintenance:task_detail' or request.resolver_match.view_name == 'maintenance:task_start' or request.resolver_match.view_name == 'maintenance:task_pause' or request.resolver_match.view_name == 'maintenance:task_resume' or request.resolver_match.view_name == 'maintenance:task_complete' or request.resolver_match.view_name == 'maintenance:task_execution_report_create' or request.resolver_match.view_name == 'maintenance:task_labor_entry_create' or request.resolver_match.view_name == 'maintenance:task_material_entry_create' or request.resolver_match.view_name == 'maintenance:task_tool_entry_create' or request.resolver_match.view_name == 'maintenance:task_external_service_entry_create' or request.resolver_match.view_name == 'maintenance:task_assign' or request.resolver_match.view_name == 'maintenance:task_skip' %}aria-current="page"{% endif %}
         >
             فعالیت‌های تعمیراتی
         </a>
 
 
-        <!-- Maintenance Management -->
-        <div class="eam-nav-section">
-            نگهداری و تعمیرات
-        </div>
+        <!-- Preventive Maintenance -->
+        <div class="eam-nav-section">نگهداری و تعمیرات</div>
 
         <a
             href="{% url 'preventive_maintenance:pm_plan_list' %}"
-            class="eam-nav-item{% if request.resolver_match.view_name == 'preventive_maintenance:pm_plan_list' %} active{% endif %}"
-            {% if request.resolver_match.view_name == 'preventive_maintenance:pm_plan_list' %}aria-current="page"{% endif %}
+            class="eam-nav-item{% if request.resolver_match.view_name == 'preventive_maintenance:pm_plan_list' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_create' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_detail' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_create' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_activate' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_on_hold' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_resume' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'preventive_maintenance:pm_plan_list' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_create' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_detail' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_create' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_activate' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_on_hold' or request.resolver_match.view_name == 'preventive_maintenance:pm_plan_version_resume' %}aria-current="page"{% endif %}
         >
             برنامه‌های PM
         </a>
@@ -80,35 +88,59 @@
 
 
         <!-- Asset Management -->
-        <div class="eam-nav-section">
-            مدیریت دارایی‌ها
-        </div>
+        <div class="eam-nav-section">مدیریت دارایی‌ها</div>
 
-        <span class="eam-nav-item is-disabled"
-              aria-disabled="true"
-              title="این بخش هنوز پیاده‌سازی نشده است">
+        <span class="eam-nav-item is-disabled" aria-disabled="true">
             تجهیزات
         </span>
 
-        <span class="eam-nav-item is-disabled"
-              aria-disabled="true"
-              title="این بخش هنوز پیاده‌سازی نشده است">
+        <span class="eam-nav-item is-disabled" aria-disabled="true">
             مکان‌ها و موقعیت‌ها
         </span>
 
 
-        <!-- Reports -->
-        <div class="eam-nav-section">
-            گزارش‌ها
-        </div>
+        <!-- Reports and Approvals -->
+        <div class="eam-nav-section">گزارش‌ها و تأییدها</div>
 
         <a
             href="{% url 'maintenance:task_performance_report' %}"
-            class="eam-nav-item{% if request.resolver_match.view_name == 'maintenance:task_performance_report' %} active{% endif %}"
-            {% if request.resolver_match.view_name == 'maintenance:task_performance_report' %}aria-current="page"{% endif %}
+            class="eam-nav-item{% if request.resolver_match.view_name == 'maintenance:task_performance_report' or request.resolver_match.view_name == 'maintenance:task_performance_report_export' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'maintenance:task_performance_report' or request.resolver_match.view_name == 'maintenance:task_performance_report_export' %}aria-current="page"{% endif %}
         >
             گزارش عملکرد تعمیرات
         </a>
+
+        <a
+            href="{% url 'maintenance:task_execution_report_supervisor_queue' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'maintenance:task_execution_report_supervisor_queue' or request.resolver_match.view_name == 'maintenance:task_execution_report_supervisor_pending_list' or request.resolver_match.view_name == 'maintenance:task_execution_report_supervisor_review' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'maintenance:task_execution_report_supervisor_queue' or request.resolver_match.view_name == 'maintenance:task_execution_report_supervisor_pending_list' or request.resolver_match.view_name == 'maintenance:task_execution_report_supervisor_review' %}aria-current="page"{% endif %}
+        >
+            تأیید سرپرست
+        </a>
+
+        <a
+            href="{% url 'maintenance:task_execution_report_final_queue' %}"
+            class="eam-nav-item{% if request.resolver_match.view_name == 'maintenance:task_execution_report_final_queue' or request.resolver_match.view_name == 'maintenance:task_execution_report_final_pending_list' or request.resolver_match.view_name == 'maintenance:task_execution_report_final_review' %} active{% endif %}"
+            {% if request.resolver_match.view_name == 'maintenance:task_execution_report_final_queue' or request.resolver_match.view_name == 'maintenance:task_execution_report_final_pending_list' or request.resolver_match.view_name == 'maintenance:task_execution_report_final_review' %}aria-current="page"{% endif %}
+        >
+            تأیید نهایی
+        </a>
+
+
+        <!-- Administration -->
+        <div class="eam-nav-section">مدیریت سیستم</div>
+
+        <span class="eam-nav-item is-disabled" aria-disabled="true">
+            کاربران و نقش‌ها
+        </span>
+
+        <span class="eam-nav-item is-disabled" aria-disabled="true">
+            سازمان‌ها و سایت‌ها
+        </span>
+
+        <span class="eam-nav-item is-disabled" aria-disabled="true">
+            تنظیمات سیستم
+        </span>
 
     </nav>
 

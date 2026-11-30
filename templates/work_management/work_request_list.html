@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-    Work Requests | Hamrah EAM
+    درخواست‌های کار | Hamrah EAM
 {% endblock %}
 
 {% block breadcrumb %}
@@ -11,111 +11,428 @@
 {% block content %}
 
 <div class="eam-page-header">
-
     <div>
-        <h1 class="eam-page-title">
-            درخواست‌های کار
-        </h1>
-
+        <h1 class="eam-page-title">درخواست‌های کار</h1>
         <div class="eam-page-subtitle">
-            درخواست‌های کار در انتظار بررسی
+            مدیریت، جستجو و پیگیری درخواست‌های تعمیراتی
         </div>
     </div>
+</div>
+
+
+{# -------------------------------------------------- #}
+{# کارت‌های آماری #}
+{# -------------------------------------------------- #}
+
+<div class="eam-grid eam-grid-4" style="
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;
+    margin-bottom:20px;
+">
+
+    <a href="{% url 'work_management:work_request_list' %}"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">کل درخواست‌ها</div>
+            <div class="eam-kpi-value">{{ total_count }}</div>
+        </div>
+    </a>
+
+    <a href="?status=NEW"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">جدید</div>
+            <div class="eam-kpi-value">{{ status_counts.NEW }}</div>
+        </div>
+    </a>
+
+    <a href="?status=UNDER_REVIEW"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">در حال بررسی</div>
+            <div class="eam-kpi-value">{{ status_counts.UNDER_REVIEW }}</div>
+        </div>
+    </a>
+
+    <a href="?status=APPROVED"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">تأییدشده</div>
+            <div class="eam-kpi-value">{{ status_counts.APPROVED }}</div>
+        </div>
+    </a>
+
+    <a href="?status=RETURNED"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">برگشت برای اصلاح</div>
+            <div class="eam-kpi-value">{{ status_counts.RETURNED }}</div>
+        </div>
+    </a>
+
+    <a href="?status=CONVERTED"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">تبدیل‌شده به دستورکار</div>
+            <div class="eam-kpi-value">{{ status_counts.CONVERTED }}</div>
+        </div>
+    </a>
+
+    <a href="?status=REJECTED"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">ردشده</div>
+            <div class="eam-kpi-value">{{ status_counts.REJECTED }}</div>
+        </div>
+    </a>
+
+    <a href="?status=CANCELLED"
+       class="eam-card"
+       style="text-decoration:none; color:inherit;">
+        <div class="eam-card-body">
+            <div class="eam-text-muted">لغوشده</div>
+            <div class="eam-kpi-value">{{ status_counts.CANCELLED }}</div>
+        </div>
+    </a>
 
 </div>
 
 
+{# -------------------------------------------------- #}
+{# جستجو و فیلترها #}
+{# -------------------------------------------------- #}
+
+<div class="eam-card" style="margin-bottom:20px;">
+
+    <div class="eam-card-header">
+        <strong>جستجو و فیلتر درخواست‌ها</strong>
+    </div>
+
+    <div class="eam-card-body">
+
+        <form method="get">
+
+            <div style="
+                display:grid;
+                grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+                gap:14px;
+                align-items:end;
+            ">
+
+                <div>
+                    <label for="filter-q">جستجو</label>
+                    <input
+                        type="text"
+                        id="filter-q"
+                        name="q"
+                        class="eam-form-control"
+                        value="{{ filters.q }}"
+                        placeholder="شماره، عنوان یا شرح درخواست"
+                    >
+                </div>
+
+                <div>
+                    <label for="filter-status">وضعیت</label>
+                    <select
+                        id="filter-status"
+                        name="status"
+                        class="eam-form-control"
+                    >
+                        <option value="">همه وضعیت‌ها</option>
+                        {% for value, label in status_choices %}
+                            <option
+                                value="{{ value }}"
+                                {% if filters.status == value %}selected{% endif %}
+                            >
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filter-priority">اولویت</label>
+                    <select
+                        id="filter-priority"
+                        name="priority"
+                        class="eam-form-control"
+                    >
+                        <option value="">همه اولویت‌ها</option>
+                        {% for value, label in priority_choices %}
+                            <option
+                                value="{{ value }}"
+                                {% if filters.priority == value %}selected{% endif %}
+                            >
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filter-type">نوع درخواست</label>
+                    <select
+                        id="filter-type"
+                        name="request_type"
+                        class="eam-form-control"
+                    >
+                        <option value="">همه انواع</option>
+                        {% for value, label in request_type_choices %}
+                            <option
+                                value="{{ value }}"
+                                {% if filters.request_type == value %}selected{% endif %}
+                            >
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filter-site">سایت</label>
+                    <select
+                        id="filter-site"
+                        name="site"
+                        class="eam-form-control"
+                    >
+                        <option value="">همه سایت‌ها</option>
+                        {% for site in sites %}
+                            <option
+                                value="{{ site.pk }}"
+                                {% if filters.site == site.pk|stringformat:"s" %}selected{% endif %}
+                            >
+                                {{ site.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="filter-date-from">از تاریخ</label>
+                    <input
+                        type="date"
+                        id="filter-date-from"
+                        name="date_from"
+                        class="eam-form-control"
+                        value="{{ filters.date_from }}"
+                    >
+                </div>
+
+                <div>
+                    <label for="filter-date-to">تا تاریخ</label>
+                    <input
+                        type="date"
+                        id="filter-date-to"
+                        name="date_to"
+                        class="eam-form-control"
+                        value="{{ filters.date_to }}"
+                    >
+                </div>
+
+                <div>
+                    <label for="filter-sort">مرتب‌سازی</label>
+                    <select
+                        id="filter-sort"
+                        name="sort"
+                        class="eam-form-control"
+                    >
+                        <option value="-requested_at"
+                            {% if filters.sort == "-requested_at" %}selected{% endif %}>
+                            جدیدترین درخواست
+                        </option>
+                        <option value="requested_at"
+                            {% if filters.sort == "requested_at" %}selected{% endif %}>
+                            قدیمی‌ترین درخواست
+                        </option>
+                        <option value="request_number"
+                            {% if filters.sort == "request_number" %}selected{% endif %}>
+                            شماره درخواست صعودی
+                        </option>
+                        <option value="-request_number"
+                            {% if filters.sort == "-request_number" %}selected{% endif %}>
+                            شماره درخواست نزولی
+                        </option>
+                        <option value="title"
+                            {% if filters.sort == "title" %}selected{% endif %}>
+                            عنوان صعودی
+                        </option>
+                        <option value="-title"
+                            {% if filters.sort == "-title" %}selected{% endif %}>
+                            عنوان نزولی
+                        </option>
+                    </select>
+                </div>
+
+            </div>
+
+            <div style="
+                display:flex;
+                gap:10px;
+                margin-top:18px;
+                flex-wrap:wrap;
+            ">
+                <button type="submit" class="eam-button eam-button-primary">
+                    جستجو و اعمال فیلتر
+                </button>
+
+                <a
+                    href="{% url 'work_management:work_request_list' %}"
+                    class="eam-button eam-button-secondary"
+                >
+                    پاک‌کردن فیلترها
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+</div>
+
+
+{# -------------------------------------------------- #}
+{# جدول درخواست‌ها #}
+{# -------------------------------------------------- #}
+
 <div class="eam-card">
+
+    <div class="eam-card-header" style="
+        display:flex;
+        justify-content:space-between;
+        align-items:center;
+        gap:12px;
+        flex-wrap:wrap;
+    ">
+        <strong>فهرست درخواست‌های کار</strong>
+
+        <span>
+            تعداد نتایج:
+            <strong>{{ paginator.count }}</strong>
+        </span>
+    </div>
 
     <div class="eam-table-wrapper">
 
         <table class="eam-table">
 
             <thead>
-
                 <tr>
                     <th>شماره درخواست</th>
                     <th>عنوان</th>
-                    <th>نوع درخواست</th>
+                    <th>نوع</th>
                     <th>اولویت</th>
                     <th>سایت</th>
                     <th>تجهیز</th>
                     <th>درخواست‌کننده</th>
-                    <th>تاریخ درخواست</th>
+                    <th>تاریخ ثبت</th>
                     <th>وضعیت</th>
                     <th>عملیات</th>
                 </tr>
-
             </thead>
-
 
             <tbody>
 
                 {% for work_request in work_requests %}
 
-                <tr>
+                    <tr>
 
-                    <td>
-                        {{ work_request.request_number }}
-                    </td>
+                        <td>
+                            <a href="{% url 'work_management:work_request_detail' work_request.pk %}">
+                                <strong>{{ work_request.request_number }}</strong>
+                            </a>
+                        </td>
 
-                    <td>
-                        {{ work_request.title }}
-                    </td>
+                        <td>
+                            <a href="{% url 'work_management:work_request_detail' work_request.pk %}">
+                                {{ work_request.title }}
+                            </a>
+                        </td>
 
-                    <td>
-                        {{ work_request.get_request_type_display }}
-                    </td>
+                        <td>
+                            {{ work_request.get_request_type_display }}
+                        </td>
 
-                    <td>
-                        {{ work_request.get_priority_display }}
-                    </td>
+                        <td>
+                            {% if work_request.priority == "URGENT" %}
+                                <span class="eam-status eam-status-danger">
+                                    فوری
+                                </span>
+                            {% elif work_request.priority == "HIGH" %}
+                                <span class="eam-status eam-status-warning">
+                                    زیاد
+                                </span>
+                            {% elif work_request.priority == "NORMAL" %}
+                                <span class="eam-status">
+                                    عادی
+                                </span>
+                            {% else %}
+                                <span class="eam-status">
+                                    کم
+                                </span>
+                            {% endif %}
+                        </td>
 
-                    <td>
-                        {{ work_request.site.name }}
-                    </td>
+                        <td>{{ work_request.site.name }}</td>
 
-                    <td>
-                        {% if work_request.equipment %}
-                            {{ work_request.equipment }}
-                        {% else %}
-                            -
-                        {% endif %}
-                    </td>
+                        <td>
+                            {% if work_request.equipment %}
+                                {{ work_request.equipment }}
+                            {% elif work_request.functional_location %}
+                                {{ work_request.functional_location }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
 
-                    <td>
-                        {{ work_request.requested_by }}
-                    </td>
+                        <td>{{ work_request.requested_by }}</td>
 
-                    <td>
-                        {{ work_request.requested_at|date:"Y/m/d H:i" }}
-                    </td>
+                        <td>
+                            {{ work_request.requested_at|date:"Y/m/d H:i" }}
+                        </td>
 
-                    <td>
-                        <span class="eam-status">
-                            {{ work_request.get_status_display }}
-                        </span>
-                    </td>
-                    <td>
-                        <a
-                            href="{% url 'work_management:work_request_detail' work_request.pk %}"
-                            class="eam-button eam-button-secondary"
-                        >
-                            مشاهده
-                        </a>
-                    </td>
+                        <td>
+                            {% if work_request.status == "NEW" %}
+                                <span class="eam-status">جدید</span>
+                            {% elif work_request.status == "UNDER_REVIEW" %}
+                                <span class="eam-status eam-status-info">در حال بررسی</span>
+                            {% elif work_request.status == "APPROVED" %}
+                                <span class="eam-status eam-status-success">تأیید شده</span>
+                            {% elif work_request.status == "RETURNED" %}
+                                <span class="eam-status eam-status-warning">بازگشت برای اصلاح</span>
+                            {% elif work_request.status == "CONVERTED" %}
+                                <span class="eam-status eam-status-success">تبدیل به دستور کار</span>
+                            {% elif work_request.status == "REJECTED" %}
+                                <span class="eam-status eam-status-danger">رد شده</span>
+                            {% elif work_request.status == "CANCELLED" %}
+                                <span class="eam-status">لغو شده</span>
+                            {% endif %}
+                        </td>
 
-                </tr>
+                        <td>
+                            <a
+                                href="{% url 'work_management:work_request_detail' work_request.pk %}"
+                                class="eam-button eam-button-secondary"
+                            >
+                                مشاهده
+                            </a>
+                        </td>
+
+                    </tr>
 
                 {% empty %}
 
-                <tr>
-
-                    <td colspan="10">
-                        هیچ درخواست کاری در انتظار بررسی وجود ندارد.
-                    </td>
-
-                </tr>
+                    <tr>
+                        <td colspan="10" style="text-align:center; padding:30px;">
+                            درخواستی با مشخصات انتخاب‌شده پیدا نشد.
+                        </td>
+                    </tr>
 
                 {% endfor %}
 
@@ -124,6 +441,63 @@
         </table>
 
     </div>
+
+
+    {# صفحه‌بندی #}
+    {% if page_obj.has_other_pages %}
+
+        <div style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:12px;
+            padding:16px;
+            flex-wrap:wrap;
+        ">
+
+            <div>
+                صفحه {{ page_obj.number }} از {{ paginator.num_pages }}
+            </div>
+
+            <div style="display:flex; gap:6px; align-items:center;">
+
+                {% if page_obj.has_previous %}
+                    <a
+                        class="eam-button eam-button-secondary"
+                        href="?{% if query_string %}{{ query_string }}&{% endif %}page=1"
+                    >
+                        ابتدا
+                    </a>
+
+                    <a
+                        class="eam-button eam-button-secondary"
+                        href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.previous_page_number }}"
+                    >
+                        قبلی
+                    </a>
+                {% endif %}
+
+                {% if page_obj.has_next %}
+                    <a
+                        class="eam-button eam-button-secondary"
+                        href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ page_obj.next_page_number }}"
+                    >
+                        بعدی
+                    </a>
+
+                    <a
+                        class="eam-button eam-button-secondary"
+                        href="?{% if query_string %}{{ query_string }}&{% endif %}page={{ paginator.num_pages }}"
+                    >
+                        انتها
+                    </a>
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    {% endif %}
 
 </div>
 

@@ -143,7 +143,34 @@ class WorkRequest(models.Model):
 
         verbose_name = "درخواست کار"
         verbose_name_plural = "درخواست‌های کار"
+        permissions = [
+               
+            (
+                "review_workrequest",
+                "Can review work request",
+            ),
+            (
+                "self_approve_workrequest",
+                "Can self approve work request",
+            ),
+            (
+                "approve_workrequest",
+                "Can approve work request",
+            ),
+            (
+                "return_workrequest",
+                "Can return work request",
+            ),
+            (
+                "reject_workrequest",
+                "Can reject work request",
+            ),
+            (
+                "convert_workrequest",
+                "Can convert work request",
+            ),
 
+        ]
         indexes = [
             models.Index(
                 fields=["site", "status"],

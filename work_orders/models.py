@@ -217,6 +217,28 @@ class WorkOrder(models.Model):
                 name="ix_wo_planned_start",
             ),
         ]
+        permissions = [
+            (
+                "release_workorder",
+                "صدور دستورکار",
+            ),
+            (
+                "start_workorder",
+                "شروع اجرای دستورکار",
+            ),
+            (
+                "complete_workorder",
+                "تکمیل دستورکار",
+            ),
+            (
+                "close_workorder",
+                "بستن دستورکار",
+            ),
+            (
+                "cancel_workorder",
+                "لغو دستورکار",
+            ),
+        ]
 
     
     def clean(self):

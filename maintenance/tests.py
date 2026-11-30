@@ -22,7 +22,7 @@ from decimal import Decimal
 from taxonomy.models import TaxonomyCode
 from identity.models import User, UserSiteAccess
 from organization.models import Organization, Site
-from work_orders.models import WorkOrder
+from work_orders.models import WorkOrder, WorkOrderStatusHistory
 from django.core.exceptions import ValidationError
 from maintenance.services import assign_task
 from maintenance.services import create_work_order_task
@@ -3040,6 +3040,863 @@ class WorkOrderTaskViewTests(TestCase):
             report.equipment_condition_after,
             "OPERATIONAL",
         )
+
+    def test_supervisor_can_approve_execution_report(self):
+        from maintenance.services import (
+            review_task_execution_report_by_supervisor,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.maintenance_supervisor = self.user
+        self.work_order.save(update_fields=["maintenance_supervisor"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Supervisor Approval Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-SUP-001",
+            reported_by=self.user,
+            work_performed="تعمیر و بازرسی انجام شد.",
+        )
+
+        result = review_task_execution_report_by_supervisor(
+            report_id=report.pk,
+            actor=self.user,
+            approve=True,
+        )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+        self.assertEqual(report.supervisor_reviewed_by, self.user)
+        self.assertIsNotNone(report.supervisor_reviewed_at)
+
+    def test_supervisor_can_return_execution_report(self):
+        from maintenance.services import (
+            review_task_execution_report_by_supervisor,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.maintenance_supervisor = self.user
+        self.work_order.save(update_fields=["maintenance_supervisor"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Supervisor Return Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-SUP-002",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+        )
+
+        review_task_execution_report_by_supervisor(
+            report_id=report.pk,
+            actor=self.user,
+            approve=False,
+            comment="لطفاً جزئیات تعمیر را کامل کنید.",
+        )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_RETURNED,
+        )
+        self.assertEqual(
+            report.supervisor_comment,
+            "لطفاً جزئیات تعمیر را کامل کنید.",
+        )
+
+    def test_supervisor_cannot_return_report_without_comment(self):
+        from maintenance.services import (
+            review_task_execution_report_by_supervisor,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.maintenance_supervisor = self.user
+        self.work_order.save(update_fields=["maintenance_supervisor"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Supervisor Empty Comment Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-SUP-003",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+        )
+
+        with self.assertRaises(ValidationError):
+            review_task_execution_report_by_supervisor(
+                report_id=report.pk,
+                actor=self.user,
+                approve=False,
+                comment="",
+            )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        )
+
+    def test_final_approver_can_approve_execution_report(self):
+        from maintenance.services import (
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.final_approver = self.user
+        self.work_order.save(update_fields=["final_approver"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Final Approval Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-FINAL-001",
+            reported_by=self.user,
+            work_performed="تعمیر و بازرسی انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+        review_task_execution_report_by_final_approver(
+            report_id=report.pk,
+            actor=self.user,
+            approve=True,
+        )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.FINAL_APPROVED,
+        )
+        self.assertEqual(report.final_reviewed_by, self.user)
+        self.assertIsNotNone(report.final_reviewed_at) 
+
+    def test_final_approver_can_return_execution_report(self):
+        from maintenance.services import (
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.final_approver = self.user
+        self.work_order.save(update_fields=["final_approver"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Final Return Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-FINAL-002",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+        review_task_execution_report_by_final_approver(
+            report_id=report.pk,
+            actor=self.user,
+            approve=False,
+            comment="لطفاً مستندات تعمیر را تکمیل کنید.",
+        )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.FINAL_RETURNED,
+        )
+        self.assertEqual(
+            report.final_comment,
+            "لطفاً مستندات تعمیر را تکمیل کنید.",
+        )
+        self.assertEqual(report.final_reviewed_by, self.user)
+        self.assertIsNotNone(report.final_reviewed_at)       
+
+    def test_final_approver_cannot_return_report_without_comment(self):
+        from maintenance.services import (
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.final_approver = self.user
+        self.work_order.save(update_fields=["final_approver"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Final Empty Comment Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-FINAL-003",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+        with self.assertRaises(ValidationError):
+            review_task_execution_report_by_final_approver(
+                report_id=report.pk,
+                actor=self.user,
+                approve=False,
+                comment="",
+            )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )    
+
+    def test_final_approver_cannot_review_unapproved_report(self):
+        from maintenance.services import (
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.final_approver = self.user
+        self.work_order.save(update_fields=["final_approver"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Unapproved Report Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-FINAL-005",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        )
+
+        with self.assertRaises(ValidationError):
+            review_task_execution_report_by_final_approver(
+                report_id=report.pk,
+                actor=self.user,
+                approve=True,
+            )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        )
+
+    def test_final_approver_cannot_review_without_site_access(self):
+        from maintenance.services import (
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+
+        unauthorized_user = User.objects.create_user(
+            username="final_approver_no_site_access",
+            password="test-password-123",
+        )
+        unauthorized_user.user_permissions.add(permission)
+
+        self.work_order.final_approver = unauthorized_user
+        self.work_order.save(update_fields=["final_approver"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Final Approval Site Access Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-FINAL-006",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+        with self.assertRaises(ValidationError):
+            review_task_execution_report_by_final_approver(
+                report_id=report.pk,
+                actor=unauthorized_user,
+                approve=True,
+            )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+    def test_work_order_closure_requires_final_approved_execution_report(self):
+        from maintenance.services import (
+            close_work_order,
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Closure Validation Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+        task.status = WorkOrderTask.Status.COMPLETED
+        task.save(update_fields=["status"])
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-CLOSURE-001",
+            reported_by=self.user,
+            work_performed="تعمیر و بازرسی انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        )
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+        report.status = WorkOrderTaskExecutionReport.Status.FINAL_APPROVED
+        report.save(update_fields=["status"])
+
+        result = close_work_order(
+            self.work_order,
+            actor=self.user,
+            comment="تست بستن موفق دستور کار",
+        )
+
+        result.refresh_from_db()
+
+        self.assertEqual(
+            result.status,
+            WorkOrder.Status.CLOSED,
+        )
+
+        history = WorkOrderStatusHistory.objects.filter(
+            work_order=self.work_order,
+            from_status=WorkOrder.Status.COMPLETED,
+            to_status=WorkOrder.Status.CLOSED,
+        ).order_by("-created_at").first()
+
+        self.assertIsNotNone(history)
+        self.assertEqual(history.changed_by, self.user)
+        self.assertEqual(
+            history.comment,
+            "تست بستن موفق دستور کار",
+        )
+    def test_other_user_cannot_approve_execution_report(self):
+        from maintenance.services import (
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        other_user = User.objects.create_user(
+            username="other_final_approver",
+            password="test-password-123",
+        )
+        other_user.user_permissions.add(permission)
+
+        self.work_order.final_approver = self.user
+        self.work_order.save(update_fields=["final_approver"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Unauthorized Final Approval Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-FINAL-004",
+            reported_by=self.user,
+            work_performed="تعمیر انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+        with self.assertRaises(ValidationError):
+            review_task_execution_report_by_final_approver(
+                report_id=report.pk,
+                actor=other_user,
+                approve=True,
+            )
+
+        report.refresh_from_db()
+
+        self.assertEqual(
+            report.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+    def test_work_order_closure_requires_final_approved_execution_report(self):
+        from maintenance.services import close_work_order
+
+        # Work Order را در وضعیت COMPLETED قرار می‌دهیم
+        # تا validation مربوط به Task و گزارش را مستقل آزمایش کنیم.
+        self.work_order.status = WorkOrder.Status.COMPLETED
+        self.work_order.save(update_fields=["status"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Closure Validation Test Task",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        # 1. Task کامل نشده است.
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+        # 2. Task کامل شده، اما هیچ گزارش اجرایی ندارد.
+        task.status = WorkOrderTask.Status.COMPLETED
+        task.save(update_fields=["status"])
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+        # 3. گزارش وجود دارد، اما هنوز تأیید نهایی نشده است.
+        report = WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-CLOSURE-001",
+            reported_by=self.user,
+            work_performed="تعمیر و بازرسی انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        )
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+        # 4. گزارش تأیید نهایی شده است.
+        report.status = WorkOrderTaskExecutionReport.Status.FINAL_APPROVED
+        report.save(update_fields=["status"])
+
+        result = close_work_order(
+            self.work_order,
+            actor=self.user,
+            comment="تست بستن موفق دستور کار",
+        )
+
+        result.refresh_from_db()
+
+        self.assertEqual(
+            result.status,
+            WorkOrder.Status.CLOSED,
+        )
+
+        history = (
+            WorkOrderStatusHistory.objects
+            .filter(
+                work_order=self.work_order,
+                from_status=WorkOrder.Status.COMPLETED,
+                to_status=WorkOrder.Status.CLOSED,
+            )
+            .order_by("-created_at")
+            .first()
+        )
+
+        self.assertIsNotNone(history)
+        self.assertEqual(history.changed_by, self.user)
+        self.assertEqual(
+            history.comment,
+            "تست بستن موفق دستور کار",
+        )
+    def test_execution_report_complete_multi_round_workflow(self):
+        from maintenance.services import (
+            create_task_execution_report,
+            review_task_execution_report_by_supervisor,
+            review_task_execution_report_by_final_approver,
+        )
+
+        permission = Permission.objects.get(
+            codename="view_task_performance_report",
+            content_type__app_label="maintenance",
+        )
+        self.user.user_permissions.add(permission)
+
+        self.work_order.maintenance_supervisor = self.user
+        self.work_order.final_approver = self.user
+        self.work_order.save(
+            update_fields=[
+                "maintenance_supervisor",
+                "final_approver",
+            ]
+        )
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Complete Multi Round Workflow Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.IN_PROGRESS,
+        )
+
+        report_data = {
+            "work_performed": "بازرسی و تعمیر تجهیز انجام شد.",
+            "findings": "نیاز به تکمیل جزئیات گزارش وجود داشت.",
+            "equipment_condition_after": "OPERATIONAL",
+        }
+
+        # دور اول: ثبت گزارش
+        report_1 = create_task_execution_report(
+            task=task,
+            actor=self.user,
+            cleaned_data=report_data,
+        )
+
+        self.assertEqual(report_1.submission_round, 1)
+        self.assertEqual(
+            report_1.status,
+            WorkOrderTaskExecutionReport.Status.SUBMITTED,
+        )
+
+        # برگشت گزارش توسط سرپرست
+        review_task_execution_report_by_supervisor(
+            report_id=report_1.pk,
+            actor=self.user,
+            approve=False,
+            comment="لطفاً جزئیات بیشتری ارائه کنید.",
+        )
+
+        report_1.refresh_from_db()
+
+        self.assertEqual(
+            report_1.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_RETURNED,
+        )
+
+        # دور دوم: ثبت مجدد گزارش
+        report_2 = create_task_execution_report(
+            task=task,
+            actor=self.user,
+            cleaned_data=report_data,
+        )
+
+        self.assertEqual(report_2.submission_round, 2)
+
+        # تأیید سرپرست
+        review_task_execution_report_by_supervisor(
+            report_id=report_2.pk,
+            actor=self.user,
+            approve=True,
+        )
+
+        report_2.refresh_from_db()
+
+        self.assertEqual(
+            report_2.status,
+            WorkOrderTaskExecutionReport.Status.SUPERVISOR_APPROVED,
+        )
+
+        # برگشت توسط تأییدکننده نهایی
+        review_task_execution_report_by_final_approver(
+            report_id=report_2.pk,
+            actor=self.user,
+            approve=False,
+            comment="مستندات نهایی باید تکمیل شوند.",
+        )
+
+        report_2.refresh_from_db()
+
+        self.assertEqual(
+            report_2.status,
+            WorkOrderTaskExecutionReport.Status.FINAL_RETURNED,
+        )
+
+        # دور سوم: ثبت مجدد گزارش
+        report_3 = create_task_execution_report(
+            task=task,
+            actor=self.user,
+            cleaned_data=report_data,
+        )
+
+        self.assertEqual(report_3.submission_round, 3)
+
+        # تأیید سرپرست در دور سوم
+        review_task_execution_report_by_supervisor(
+            report_id=report_3.pk,
+            actor=self.user,
+            approve=True,
+        )
+
+        # تأیید نهایی
+        review_task_execution_report_by_final_approver(
+            report_id=report_3.pk,
+            actor=self.user,
+            approve=True,
+        )
+
+        report_3.refresh_from_db()
+
+        self.assertEqual(
+            report_3.status,
+            WorkOrderTaskExecutionReport.Status.FINAL_APPROVED,
+        )
+        self.assertEqual(report_3.submission_round, 3)
+        self.assertEqual(report_3.final_reviewed_by, self.user)
+        self.assertIsNotNone(report_3.final_reviewed_at)
+
+        # پس از تأیید نهایی، ثبت گزارش جدید نباید مجاز باشد.
+        with self.assertRaises(ValidationError):
+            create_task_execution_report(
+                task=task,
+                actor=self.user,
+                cleaned_data=report_data,
+            )
+
+        self.assertEqual(
+            WorkOrderTaskExecutionReport.objects.filter(
+                task=task,
+            ).count(),
+            3,
+        )
+
+    def test_work_order_closure_requires_final_approval_for_every_task(self):
+        from maintenance.services import close_work_order
+
+        self.work_order.status = WorkOrder.Status.COMPLETED
+        self.work_order.save(update_fields=["status"])
+
+        task_1 = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Closure Task 1",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.COMPLETED,
+        )
+
+        task_2 = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=2,
+            title="Closure Task 2",
+            planned_duration_minutes=45,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.COMPLETED,
+        )
+
+        WorkOrderTaskExecutionReport.objects.create(
+            task=task_1,
+            report_number="ER-CLOSURE-MULTI-001",
+            reported_by=self.user,
+            work_performed="تعمیر و بازرسی وظیفه اول انجام شد.",
+            status=WorkOrderTaskExecutionReport.Status.FINAL_APPROVED,
+        )
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )
+
+    def test_work_order_closure_rejects_final_report_with_whitespace_work_performed(self):
+        from maintenance.services import close_work_order
+
+        self.work_order.status = WorkOrder.Status.COMPLETED
+        self.work_order.save(update_fields=["status"])
+
+        task = WorkOrderTask.objects.create(
+            work_order=self.work_order,
+            sequence=1,
+            title="Closure Empty Report Test",
+            planned_duration_minutes=30,
+            assigned_to=self.user,
+            status=WorkOrderTask.Status.COMPLETED,
+        )
+
+        WorkOrderTaskExecutionReport.objects.create(
+            task=task,
+            report_number="ER-CLOSURE-EMPTY-001",
+            reported_by=self.user,
+            work_performed="   ",
+            status=WorkOrderTaskExecutionReport.Status.FINAL_APPROVED,
+        )
+
+        with self.assertRaises(ValidationError):
+            close_work_order(
+                self.work_order,
+                actor=self.user,
+            )
+
+        self.work_order.refresh_from_db()
+
+        self.assertEqual(
+            self.work_order.status,
+            WorkOrder.Status.COMPLETED,
+        )    
+
+
     def test_task_labor_entry_create_page(self):
         task = WorkOrderTask.objects.create(
             work_order=self.work_order,

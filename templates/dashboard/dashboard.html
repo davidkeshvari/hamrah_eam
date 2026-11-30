@@ -1,236 +1,297 @@
 {% extends "base.html" %}
 
-{% block title %}
-    Dashboard | Hamrah EAM
-{% endblock %}
+{% block title %}مرکز کنترل مدیریت | Hamrah EAM{% endblock %}
 
 {% block breadcrumb %}
-    داشبورد
+    خانه / مرکز کنترل مدیریت
 {% endblock %}
 
 {% block content %}
 
 <div class="eam-page-header">
-
     <div>
-        <h1 class="eam-page-title">
-            داشبورد
-        </h1>
-
+        <h1 class="eam-page-title">مرکز کنترل مدیریت</h1>
         <div class="eam-page-subtitle">
-            نمای کلی مدیریت نگهداری و تعمیرات
+            نمای کلی وضعیت دارایی‌ها، درخواست‌های کار و عملیات نگهداری و تعمیرات
         </div>
     </div>
 
-</div>
-
-
-<!-- KPI CARDS -->
-
-<div class="eam-dashboard-grid">
-
-    <div class="eam-card eam-kpi-card">
-        <div class="eam-kpi-title">
+    <div class="eam-page-actions">
+        <a href="{% url 'work_management:work_request_list' %}"
+           class="eam-button eam-button-secondary">
             درخواست‌های کار
+        </a>
+
+        <a href="{% url 'work_management:work_order_list' %}"
+           class="eam-button">
+            مشاهده دستورکارها
+        </a>
+    </div>
+</div>
+
+
+<!-- شاخص‌های اصلی -->
+
+<div class="eam-admin-section-title">
+    شاخص‌های کلیدی سیستم
+</div>
+
+<div class="eam-dashboard-grid eam-dashboard-grid-4">
+
+    <a href="{% url 'work_management:work_request_list' %}"
+       class="eam-admin-kpi">
+        <div class="eam-admin-kpi-label">کل درخواست‌های کار</div>
+        <div class="eam-admin-kpi-value">{{ kpis.work_requests }}</div>
+        <div class="eam-admin-kpi-footer">مشاهده درخواست‌ها ←</div>
+    </a>
+
+    <a href="{% url 'work_management:work_order_list' %}"
+       class="eam-admin-kpi">
+        <div class="eam-admin-kpi-label">کل دستورکارها</div>
+        <div class="eam-admin-kpi-value">{{ kpis.work_orders }}</div>
+        <div class="eam-admin-kpi-footer">مشاهده دستورکارها ←</div>
+    </a>
+
+    <a href="{% url 'work_management:work_order_list' %}"
+       class="eam-admin-kpi">
+        <div class="eam-admin-kpi-label">دستورکارهای پیش‌نویس</div>
+        <div class="eam-admin-kpi-value">{{ kpis.draft_work_orders }}</div>
+        <div class="eam-admin-kpi-footer">نیازمند پیگیری</div>
+    </a>
+
+    <a href="{% url 'work_management:work_order_list' %}"
+       class="eam-admin-kpi">
+        <div class="eam-admin-kpi-label">دستورکارهای بسته‌شده</div>
+        <div class="eam-admin-kpi-value">{{ kpis.closed_work_orders }}</div>
+        <div class="eam-admin-kpi-footer">سوابق دستورکارها</div>
+    </a>
+
+</div>
+
+
+<!-- وضعیت فعالیت‌های تعمیراتی -->
+
+<div class="eam-admin-section-title">
+    وضعیت فعالیت‌های تعمیراتی
+</div>
+
+<div class="eam-dashboard-grid eam-dashboard-grid-4">
+
+    <div class="eam-admin-status-card">
+        <div class="eam-admin-status-label">شروع‌نشده</div>
+        <div class="eam-admin-status-value">
+            {{ kpis.not_started_tasks }}
         </div>
-        <div class="eam-kpi-value">
-            {{ kpis.work_requests }}
-        </div>
+        <span class="eam-status">NOT STARTED</span>
     </div>
 
-    <div class="eam-card eam-kpi-card">
-        <div class="eam-kpi-title">
-            کل دستورکارها
+    <div class="eam-admin-status-card">
+        <div class="eam-admin-status-label">در حال انجام</div>
+        <div class="eam-admin-status-value">
+            {{ kpis.in_progress_tasks }}
         </div>
-        <div class="eam-kpi-value">
-            {{ kpis.work_orders }}
-        </div>
+        <span class="eam-status eam-status-info">IN PROGRESS</span>
     </div>
 
-    <div class="eam-card eam-kpi-card">
-        <div class="eam-kpi-title">
-            دستورکارهای پیش‌نویس
+    <div class="eam-admin-status-card">
+        <div class="eam-admin-status-label">متوقف‌شده</div>
+        <div class="eam-admin-status-value">
+            {{ kpis.paused_tasks }}
         </div>
-        <div class="eam-kpi-value">
-            {{ kpis.draft_work_orders }}
-        </div>
+        <span class="eam-status eam-status-warning">PAUSED</span>
     </div>
 
-    <div class="eam-card eam-kpi-card">
-        <div class="eam-kpi-title">
-            دستورکارهای بسته‌شده
+    <div class="eam-admin-status-card">
+        <div class="eam-admin-status-label">تکمیل‌شده</div>
+        <div class="eam-admin-status-value">
+            {{ kpis.completed_tasks }}
         </div>
-        <div class="eam-kpi-value">
-            {{ kpis.closed_work_orders }}
-        </div>
+        <span class="eam-status eam-status-success">COMPLETED</span>
     </div>
 
 </div>
 
 
-<!-- WORK ORDER STATUS -->
+<!-- دسترسی سریع -->
 
-<div class="eam-card">
+<div class="eam-admin-section-title">
+    دسترسی سریع به ماژول‌ها
+</div>
 
-    <div class="eam-card-header">
+<div class="eam-admin-shortcuts">
 
-        <div>
-            <h2 class="eam-card-title">
-                وضعیت دستورکارها
-            </h2>
-        </div>
+    <a href="{% url 'work_management:maintenance_dashboard' %}"
+       class="eam-admin-shortcut">
+        <strong>داشبورد تعمیرات</strong>
+        <span>نمای عملیاتی واحد نگهداری و تعمیرات</span>
+    </a>
 
-    </div>
+    <a href="{% url 'work_management:work_request_list' %}"
+       class="eam-admin-shortcut">
+        <strong>درخواست‌های کار</strong>
+        <span>مدیریت و پیگیری درخواست‌ها</span>
+    </a>
 
+    <a href="{% url 'work_management:work_order_list' %}"
+       class="eam-admin-shortcut">
+        <strong>دستورکارها</strong>
+        <span>مشاهده و مدیریت دستورکارها</span>
+    </a>
 
-    <div class="eam-table-wrapper">
+    <a href="{% url 'work_management:work_task_list' %}"
+       class="eam-admin-shortcut">
+        <strong>فعالیت‌های تعمیراتی</strong>
+        <span>پیگیری فعالیت‌های اجرایی</span>
+    </a>
 
-        <table class="eam-table">
+    <a href="{% url 'preventive_maintenance:pm_plan_list' %}"
+       class="eam-admin-shortcut">
+        <strong>برنامه‌های PM</strong>
+        <span>مدیریت برنامه‌های نگهداری پیشگیرانه</span>
+    </a>
 
-            <thead>
-                <tr>
-                    <th>وضعیت</th>
-                    <th>تعداد</th>
-                </tr>
-            </thead>
-
-            <tbody>
-
-                {% for item in status_summary %}
-
-                <tr>
-
-                    <td>
-                        {{ item.status }}
-                    </td>
-
-                    <td>
-                        {{ item.total }}
-                    </td>
-
-                </tr>
-
-                {% empty %}
-
-                <tr>
-                    <td colspan="2">
-                        دستورکاری وجود ندارد.
-                    </td>
-                </tr>
-
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
-    </div>
+    <a href="{% url 'maintenance:task_performance_report' %}"
+       class="eam-admin-shortcut">
+        <strong>گزارش عملکرد تعمیرات</strong>
+        <span>مشاهده گزارش‌های عملکرد</span>
+    </a>
 
 </div>
 
 
-<!-- RECENT WORK ORDERS -->
+<!-- دو جدول وضعیت -->
 
-<div class="eam-card">
+<div class="eam-admin-two-columns">
 
-    <div class="eam-card-header">
-
-        <div>
-            <h2 class="eam-card-title">
-                آخرین دستورکارها
-            </h2>
-        </div>
-
-        <div>
-            <a
-                href="{% url 'work_management:work_order_list' %}"
-                class="eam-button eam-button-secondary"
-            >
+    <section class="eam-card">
+        <div class="eam-card-header">
+            <h2 class="eam-card-title">خلاصه وضعیت دستورکارها</h2>
+            <a href="{% url 'work_management:work_order_list' %}"
+               class="eam-button eam-button-small eam-button-secondary">
                 مشاهده همه
             </a>
         </div>
 
+        <div class="eam-table-wrapper">
+            <table class="eam-table">
+                <thead>
+                    <tr>
+                        <th>وضعیت</th>
+                        <th>تعداد</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in status_summary %}
+                    <tr>
+                        <td>{{ item.status }}</td>
+                        <td>{{ item.total }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="2">دستورکاری ثبت نشده است.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+
+    <section class="eam-card">
+        <div class="eam-card-header">
+            <h2 class="eam-card-title">خلاصه وضعیت فعالیت‌ها</h2>
+            <a href="{% url 'work_management:work_task_list' %}"
+               class="eam-button eam-button-small eam-button-secondary">
+                مشاهده همه
+            </a>
+        </div>
+
+        <div class="eam-table-wrapper">
+            <table class="eam-table">
+                <thead>
+                    <tr>
+                        <th>وضعیت</th>
+                        <th>تعداد</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in task_status_summary %}
+                    <tr>
+                        <td>{{ item.status }}</td>
+                        <td>{{ item.total }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="2">فعالیتی ثبت نشده است.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+
+<!-- آخرین دستورکارها -->
+
+<section class="eam-card eam-admin-recent-card">
+
+    <div class="eam-card-header">
+        <h2 class="eam-card-title">آخرین دستورکارهای ثبت‌شده</h2>
+
+        <a href="{% url 'work_management:work_order_list' %}"
+           class="eam-button eam-button-small">
+            فهرست کامل دستورکارها
+        </a>
     </div>
 
-
     <div class="eam-table-wrapper">
-
         <table class="eam-table">
-
             <thead>
-
                 <tr>
-
-                    <th>
-                        دستورکار
-                    </th>
-
-                    <th>
-                        وضعیت
-                    </th>
-
-                    <th>
-                        اولویت
-                    </th>
-
-                    <th>
-                        عملیات
-                    </th>
-
+                    <th>دستورکار</th>
+                    <th>سایت</th>
+                    <th>تجهیز</th>
+                    <th>وضعیت</th>
+                    <th>اولویت</th>
+                    <th>عملیات</th>
                 </tr>
-
             </thead>
 
-
             <tbody>
-
                 {% for work_order in recent_work_orders %}
-
                 <tr>
-
-                    <td>
+                    <td class="eam-table-code">
                         {{ work_order }}
                     </td>
 
-                    <td>
-                        {{ work_order.status }}
-                    </td>
+                    <td>{{ work_order.site }}</td>
+
+                    <td>{{ work_order.equipment|default:"—" }}</td>
+
+                    <td>{{ work_order.get_status_display|default:work_order.status }}</td>
+
+                    <td>{{ work_order.get_priority_display|default:work_order.priority }}</td>
 
                     <td>
-                        {{ work_order.priority }}
-                    </td>
-
-                    <td>
-
-                        <a
-                            href="{% url 'work_management:work_order_detail' work_order.pk %}"
-                            class="eam-button eam-button-small"
-                        >
-                            مشاهده
+                        <a href="{% url 'work_management:work_order_detail' work_order.pk %}"
+                           class="eam-button eam-button-small">
+                            جزئیات
                         </a>
-
                     </td>
-
                 </tr>
-
                 {% empty %}
-
                 <tr>
-
-                    <td colspan="4">
-                        دستورکاری وجود ندارد.
+                    <td colspan="6">
+                        هنوز دستورکاری ثبت نشده است.
                     </td>
-
                 </tr>
-
                 {% endfor %}
-
             </tbody>
-
         </table>
-
     </div>
 
-</div>
+</section>
 
 {% endblock %}

@@ -52,5 +52,15 @@ urlpatterns = [
         views.maintenance_dashboard,
         name="maintenance_dashboard",
     ),
+    path(
+        "work-requests/<uuid:pk>/review/<str:action>/",
+        views.work_request_review,
+        name="work_request_review",
+    ),
+    path(
+        "work-requests/<uuid:pk>/convert/",
+        views.work_request_convert,
+        name="work_request_convert",
+    ),
 
 ]

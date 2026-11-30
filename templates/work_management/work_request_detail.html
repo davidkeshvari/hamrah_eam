@@ -168,4 +168,261 @@
 
 </div>
 
+
+{% if work_request.status == "NEW" and perms.work_requests.review_workrequest %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>بررسی درخواست</h2>
+    </div>
+
+    <p class="eam-page-subtitle">
+        این درخواست هنوز بررسی نشده است. برای بررسی فنی و تعیین تکلیف،
+        فرآیند بررسی را آغاز کنید.
+    </p>
+
+    <form
+        method="post"
+        action="{% url 'work_management:work_request_review' work_request.pk 'start' %}"
+    >
+        {% csrf_token %}
+
+        <button
+            type="submit"
+            class="eam-button eam-button-primary"
+            onclick="return confirm('آیا می‌خواهید بررسی این درخواست را آغاز کنید؟');"
+        >
+            <i class="fa-solid fa-magnifying-glass"></i>
+            شروع بررسی
+        </button>
+    </form>
+
+</div>
+
+{% elif work_request.status == "UNDER_REVIEW" %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>بررسی و تعیین تکلیف درخواست</h2>
+    </div>
+
+    <p class="eam-page-subtitle">
+        پس از بررسی اطلاعات فنی و شرح درخواست، می‌توانید درخواست را
+        تأیید، برای اصلاح برگشت یا رد کنید.
+    </p>
+
+
+    <div class="eam-detail-grid">
+
+        {# تأیید #}
+        {% if perms.work_requests.review_workrequest %}
+
+        <div>
+            <form
+                method="post"
+                action="{% url 'work_management:work_request_review' work_request.pk 'approve' %}"
+            >
+                {% csrf_token %}
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-primary"
+                    onclick="return confirm('آیا از تأیید این درخواست کار اطمینان دارید؟');"
+                >
+                    <i class="fa-solid fa-check"></i>
+                    تأیید درخواست
+                </button>
+            </form>
+        </div>
+
+        {# برگشت جهت اصلاح #}
+
+        <div>
+
+            <form
+                method="post"
+                action="{% url 'work_management:work_request_review' work_request.pk 'return' %}"
+            >
+                {% csrf_token %}
+
+                <div class="eam-form-group">
+
+                    <label for="return-comment">
+                        توضیح اصلاح
+                        <span class="text-danger">*</span>
+                    </label>
+
+                    <textarea
+                        id="return-comment"
+                        name="comment"
+                        class="eam-form-control"
+                        rows="3"
+                        required
+                        placeholder="توضیح موردنیاز برای اصلاح درخواست را وارد کنید..."
+                    ></textarea>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-secondary"
+                    onclick="return confirm('آیا می‌خواهید این درخواست برای اصلاح برگشت داده شود؟');"
+                >
+                    <i class="fa-solid fa-rotate-left"></i>
+                    برگشت جهت اصلاح
+                </button>
+
+            </form>
+
+        </div>
+
+        {% endif %}
+
+
+        {# رد #}
+
+        {% if perms.work_requests.reject_workrequest %}
+
+        <div>
+
+            <form
+                method="post"
+                action="{% url 'work_management:work_request_review' work_request.pk 'reject' %}"
+            >
+                {% csrf_token %}
+
+                <div class="eam-form-group">
+
+                    <label for="reject-comment">
+                        دلیل رد درخواست
+                        <span class="text-danger">*</span>
+                    </label>
+
+                    <textarea
+                        id="reject-comment"
+                        name="comment"
+                        class="eam-form-control"
+                        rows="3"
+                        required
+                        placeholder="دلیل رد درخواست را وارد کنید..."
+                    ></textarea>
+
+                </div>
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-danger"
+                    onclick="return confirm('آیا از رد این درخواست اطمینان دارید؟');"
+                >
+                    <i class="fa-solid fa-xmark"></i>
+                    رد درخواست
+                </button>
+
+            </form>
+
+        </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% elif work_request.status == "RETURNED" and perms.work_requests.review_workrequest %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>ارسال مجدد برای بررسی</h2>
+    </div>
+
+    <p class="eam-page-subtitle">
+        درخواست پس از اصلاح می‌تواند مجدداً برای بررسی ارسال شود.
+    </p>
+
+    <form
+        method="post"
+        action="{% url 'work_management:work_request_review' work_request.pk 'start' %}"
+    >
+        {% csrf_token %}
+
+        <button
+            type="submit"
+            class="eam-button eam-button-primary"
+            onclick="return confirm('آیا می‌خواهید این درخواست مجدداً برای بررسی ارسال شود؟');"
+        >
+            <i class="fa-solid fa-paper-plane"></i>
+            ارسال مجدد برای بررسی
+        </button>
+
+    </form>
+
+</div>
+
+{% elif work_request.status == "APPROVED" and perms.work_requests.convert_workrequest %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>تبدیل درخواست به دستورکار</h2>
+    </div>
+
+    <p class="eam-page-subtitle">
+        این درخواست تأیید شده است و آماده تبدیل به دستورکار می‌باشد.
+    </p>
+
+    <form
+        method="post"
+        action="{% url 'work_management:work_request_convert' work_request.pk %}"
+    >
+        {% csrf_token %}
+
+        <button
+            type="submit"
+            class="eam-button eam-button-primary"
+            onclick="return confirm('آیا از تبدیل این درخواست به دستورکار اطمینان دارید؟');"
+        >
+            <i class="fa-solid fa-clipboard-check"></i>
+            تبدیل به دستورکار
+        </button>
+
+    </form>
+
+</div>
+
+{% elif work_request.status == "CONVERTED" %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>دستورکار مرتبط</h2>
+    </div>
+
+    {% if work_request.work_order %}
+
+        <p class="eam-page-subtitle">
+            این درخواست قبلاً به دستورکار تبدیل شده است.
+        </p>
+
+        <a
+            href="{% url 'work_management:work_order_detail' work_request.work_order.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            <i class="fa-solid fa-clipboard-list"></i>
+            مشاهده دستورکار
+        </a>
+
+    {% else %}
+
+        <p class="eam-page-subtitle">
+            وضعیت درخواست «تبدیل‌شده» است، اما دستورکار مرتبط پیدا نشد.
+        </p>
+
+    {% endif %}
+
+</div>
+
+{% endif %}
 {% endblock %}

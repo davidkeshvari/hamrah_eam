@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+
+{% block title %}
+{{ page_title }} | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+مدیریت سیستم / کاربران / {{ page_title }}
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+
+        <h1 class="eam-page-title">
+            {{ page_title }}
+        </h1>
+
+        {% if user_object %}
+            <div class="eam-page-subtitle">
+                {{ user_object.username }}
+            </div>
+        {% endif %}
+
+    </div>
+
+    <div>
+
+        <a
+            href="{% url 'identity:user_list' %}"
+            class="eam-button eam-button-secondary"
+        >
+            بازگشت به فهرست
+        </a>
+
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>اطلاعات کاربر</h2>
+    </div>
+
+
+    <form method="post">
+
+        {% csrf_token %}
+
+
+        {% if form.non_field_errors %}
+
+            <div class="eam-form-error">
+                {{ form.non_field_errors }}
+            </div>
+
+        {% endif %}
+
+
+        <div class="eam-form-grid">
+
+            {% for field in form %}
+
+                <div>
+
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <small>
+                            {{ field.help_text }}
+                        </small>
+                    {% endif %}
+
+                    {% for error in field.errors %}
+                        <div class="eam-form-error">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+
+        <div class="eam-form-actions">
+
+            <button
+                type="submit"
+                class="eam-button eam-button-primary"
+            >
+                {{ submit_label }}
+            </button>
+
+            <a
+                href="{% url 'identity:user_list' %}"
+                class="eam-button eam-button-secondary"
+            >
+                انصراف
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+{% if user_object %}
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>امنیت حساب</h2>
+    </div>
+
+    <p>
+        برای تغییر رمز عبور این کاربر از گزینه زیر استفاده کنید.
+    </p>
+
+    <a
+        href="{% url 'identity:user_password_change' user_object.pk %}"
+        class="eam-button eam-button-secondary"
+    >
+        تغییر رمز عبور
+    </a>
+    <a
+        href="{% url 'identity:user_permissions' user_object.pk %}"
+        class="eam-button eam-button-secondary"
+    >
+        مدیریت دسترسی‌ها
+    </a>
+</div>
+<div class="eam-card">
+
+    <div class="eam-card-header">
+
+        <h2>
+            دسترسی به سایت‌ها
+        </h2>
+
+        <a
+            href="{% url 'identity:user_site_access_add' user_object.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + افزودن سایت
+        </a>
+
+    </div>
+
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+                    <th>سایت</th>
+                    <th>کد</th>
+                    <th>وضعیت</th>
+                    <th>عملیات</th>
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for access in user_object.site_accesses.all %}
+
+                <tr>
+
+                    <td>
+                        {{ access.site.name }}
+                    </td>
+
+                    <td>
+                        {{ access.site.code }}
+                    </td>
+
+                    <td>
+
+                        {% if access.is_active %}
+                            <span class="eam-status">
+                                فعال
+                            </span>
+                        {% else %}
+                            <span class="eam-status">
+                                غیرفعال
+                            </span>
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        <form
+                            method="post"
+                            action="{% url 'identity:user_site_access_delete' user_object.pk access.pk %}"
+                            style="display:inline;"
+                        >
+
+                            {% csrf_token %}
+
+                            <button
+                                type="submit"
+                                class="eam-button eam-button-secondary"
+                                onclick="return confirm('آیا از حذف دسترسی این سایت مطمئن هستید؟');"
+                            >
+                                حذف
+                            </button>
+
+                        </form>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="4">
+                        این کاربر به هیچ سایتی دسترسی ندارد.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+<div class="eam-card">
+
+    <div class="eam-card-header">
+
+        <h2>
+            عضویت در واحدهای سازمانی
+        </h2>
+
+        <a
+            href="{% url 'identity:user_department_assignment_add' user_object.pk %}"
+            class="eam-button eam-button-primary"
+        >
+            + افزودن عضویت
+        </a>
+
+    </div>
+
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>سایت</th>
+
+                    <th>واحد</th>
+
+                    <th>نقش</th>
+
+                    <th>واحد اصلی</th>
+
+                    <th>وضعیت</th>
+
+                    <th>اعتبار</th>
+
+                    <th>عملیات</th>
+
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for assignment in user_object.department_assignments.all %}
+
+                <tr>
+
+                    <td>
+                        {{ assignment.department.site.name }}
+                    </td>
+
+                    <td>
+                        {{ assignment.department.name }}
+                    </td>
+
+                    <td>
+                        {{ assignment.get_role_display }}
+                    </td>
+
+                    <td>
+
+                        {% if assignment.is_primary %}
+                            بله
+                        {% else %}
+                            خیر
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        {% if assignment.is_active %}
+                            <span class="eam-status">
+                                فعال
+                            </span>
+                        {% else %}
+                            <span class="eam-status">
+                                غیرفعال
+                            </span>
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        {{ assignment.valid_from|date:"Y/m/d" }}
+
+                        {% if assignment.valid_until %}
+                            تا {{ assignment.valid_until|date:"Y/m/d" }}
+                        {% else %}
+                            به بعد
+                        {% endif %}
+
+                    </td>
+
+                    <td>
+
+                        <form
+                            method="post"
+                            action="{% url 'identity:user_department_assignment_delete' user_object.pk assignment.pk %}"
+                            style="display:inline;"
+                        >
+
+                            {% csrf_token %}
+
+                            <button
+                                type="submit"
+                                class="eam-button eam-button-secondary"
+                                onclick="return confirm('آیا از حذف این عضویت مطمئن هستید؟');"
+                            >
+                                حذف
+                            </button>
+
+                        </form>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="7">
+                        این کاربر در هیچ واحدی عضو نیست.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+{% endif %}
+
+{% endblock %}

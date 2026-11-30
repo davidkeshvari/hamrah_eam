@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}
+    ورود | Hamrah EAM
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+    <div>
+        <h1 class="eam-page-title">
+            ورود به Hamrah EAM
+        </h1>
+
+        <div class="eam-page-subtitle">
+            ورود به سامانه مدیریت دارایی و نگهداری
+        </div>
+    </div>
+</div>
+
+
+<div class="eam-card" style="max-width: 500px; margin: 40px auto;">
+
+    <div class="eam-card-header">
+        <h2>ورود</h2>
+    </div>
+
+    {% if form.errors %}
+        <div class="eam-alert eam-alert-danger">
+            نام کاربری یا رمز عبور صحیح نیست.
+        </div>
+    {% endif %}
+
+
+    <form method="post">
+        {% csrf_token %}
+
+        <div class="eam-form-group">
+            <label for="id_username">
+                نام کاربری
+            </label>
+
+            <input
+                type="text"
+                name="username"
+                id="id_username"
+                class="eam-form-control"
+                required
+                autofocus
+            >
+        </div>
+
+
+        <div class="eam-form-group">
+            <label for="id_password">
+                رمز عبور
+            </label>
+
+            <input
+                type="password"
+                name="password"
+                id="id_password"
+                class="eam-form-control"
+                required
+            >
+        </div>
+
+
+        {% if next %}
+            <input
+                type="hidden"
+                name="next"
+                value="{{ next }}"
+            >
+        {% endif %}
+
+
+        <div style="margin-top: 20px;">
+            <button
+                type="submit"
+                class="eam-button eam-button-primary"
+            >
+                ورود
+            </button>
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

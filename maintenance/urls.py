@@ -88,4 +88,34 @@ urlpatterns = [
         views.task_skip,
         name="task_skip",
     ),
+        path(
+        "execution-reports/<uuid:report_id>/supervisor-review/",
+        views.task_execution_report_supervisor_review,
+        name="task_execution_report_supervisor_review",
+    ),
+    path(
+        "execution-reports/<uuid:report_id>/final-review/",
+        views.task_execution_report_final_review,
+        name="task_execution_report_final_review",
+    ),
+        path(
+        "execution-reports/pending/supervisor/",
+        views.task_execution_report_supervisor_pending_list,
+        name="task_execution_report_supervisor_pending_list",
+    ),
+    path(
+        "execution-reports/pending/final/",
+        views.task_execution_report_final_pending_list,
+        name="task_execution_report_final_pending_list",
+    ),
+        path(
+        "execution-reports/supervisor-queue/",
+        views.task_execution_report_supervisor_queue,
+        name="task_execution_report_supervisor_queue",
+    ),
+    path(
+        "execution-reports/final-queue/",
+        views.task_execution_report_final_queue,
+        name="task_execution_report_final_queue",
+    ),
 ]

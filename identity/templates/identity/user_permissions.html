@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+
+{% block title %}
+مدیریت دسترسی‌ها | Hamrah EAM
+{% endblock %}
+
+{% block breadcrumb %}
+مدیریت سیستم / کاربران / دسترسی‌ها
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+
+        <h1 class="eam-page-title">
+            مدیریت دسترسی‌ها
+        </h1>
+
+        <div class="eam-page-subtitle">
+            کاربر: {{ user_object.username }}
+        </div>
+
+    </div>
+
+    <div>
+
+        <a
+            href="{% url 'identity:user_edit' user_object.pk %}"
+            class="eam-button eam-button-secondary"
+        >
+            بازگشت به کاربر
+        </a>
+
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+
+        <h2>
+            دسترسی‌های کاربر
+        </h2>
+
+    </div>
+
+
+    <form method="post">
+
+        {% csrf_token %}
+
+
+        {% if form.non_field_errors %}
+
+            <div class="eam-form-error">
+                {{ form.non_field_errors }}
+            </div>
+
+        {% endif %}
+
+
+        <div class="eam-permission-list">
+
+            {% regroup form.permissions by field.queryset.model as grouped_permissions %}
+
+            {% for permission in form.permissions %}
+
+                <div class="eam-permission-item">
+
+                    {{ permission.tag }}
+
+                    <label for="{{ permission.id_for_label }}">
+                        {{ permission.choice_label }}
+                    </label>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+
+        <div class="eam-form-actions">
+
+            <button
+                type="submit"
+                class="eam-button eam-button-primary"
+            >
+                ذخیره دسترسی‌ها
+            </button>
+
+            <a
+                href="{% url 'identity:user_edit' user_object.pk %}"
+                class="eam-button eam-button-secondary"
+            >
+                انصراف
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

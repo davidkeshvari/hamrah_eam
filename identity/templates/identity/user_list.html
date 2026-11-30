@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}مدیریت کاربران | Hamrah EAM{% endblock %}
+
+{% block breadcrumb %}
+مدیریت سیستم / کاربران
+{% endblock %}
+
+{% block content %}
+
+<div class="eam-page-header">
+
+    <div>
+        <h1 class="eam-page-title">
+            مدیریت کاربران
+        </h1>
+
+        <div class="eam-page-subtitle">
+            مدیریت کاربران و دسترسی‌های سازمانی
+        </div>
+    </div>
+
+    <div>
+       <a
+            href="{% url 'identity:user_create' %}"
+            class="eam-button eam-button-primary"
+        >
+            + ایجاد کاربر
+        </a>
+    </div>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+        <h2>جستجو و فیلتر</h2>
+    </div>
+
+    <form method="get">
+
+        <div class="eam-form-grid">
+
+            <div>
+                <label for="id_q">
+                    جستجو
+                </label>
+
+                <input
+                    type="text"
+                    name="q"
+                    id="id_q"
+                    value="{{ search }}"
+                    placeholder="نام کاربری، نام، ایمیل یا شماره پرسنلی"
+                >
+            </div>
+
+            <div>
+                <label for="id_status">
+                    وضعیت
+                </label>
+
+                <select name="status" id="id_status">
+
+                    <option value="">
+                        همه
+                    </option>
+
+                    <option
+                        value="active"
+                        {% if status == "active" %}selected{% endif %}
+                    >
+                        فعال
+                    </option>
+
+                    <option
+                        value="inactive"
+                        {% if status == "inactive" %}selected{% endif %}
+                    >
+                        غیرفعال
+                    </option>
+
+                </select>
+            </div>
+
+            <div class="eam-form-actions">
+
+                <button
+                    type="submit"
+                    class="eam-button eam-button-primary"
+                >
+                    جستجو
+                </button>
+
+                <a
+                    href="{% url 'identity:user_list' %}"
+                    class="eam-button eam-button-secondary"
+                >
+                    پاک کردن
+                </a>
+
+            </div>
+
+        </div>
+
+    </form>
+
+</div>
+
+
+<div class="eam-card">
+
+    <div class="eam-card-header">
+
+        <h2>
+            کاربران
+        </h2>
+
+        <span>
+            تعداد: {{ users|length }}
+        </span>
+
+    </div>
+
+
+    <div class="eam-table-wrapper">
+
+        <table class="eam-table">
+
+            <thead>
+
+                <tr>
+
+                    <th>نام کاربری</th>
+
+                    <th>نام و نام خانوادگی</th>
+
+                    <th>شماره پرسنلی</th>
+
+                    <th>ایمیل</th>
+
+                    <th>سایت‌ها</th>
+
+                    <th>واحد اصلی</th>
+
+                    <th>وضعیت</th>
+
+                    <th>عملیات</th>
+
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for user in users %}
+
+                <tr>
+
+                    <td>
+                        <strong>
+                            {{ user.username }}
+                        </strong>
+                    </td>
+
+
+                    <td>
+
+                        {% if user.get_full_name %}
+                            {{ user.get_full_name }}
+                        {% else %}
+                            -
+                        {% endif %}
+
+                    </td>
+
+
+                    <td>
+                        {% if user.employee_no %}
+                            {{ user.employee_no }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+
+                    <td>
+                        {% if user.email %}
+                            {{ user.email }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </td>
+
+
+                    <td>
+
+                        {% for access in user.site_accesses.all %}
+
+                            {% if access.is_active %}
+                                <span class="eam-status">
+                                    {{ access.site.name }}
+                                </span>
+                            {% endif %}
+
+                        {% empty %}
+
+                            -
+
+                        {% endfor %}
+
+                    </td>
+
+
+                    <td>
+
+                        {% for assignment in user.department_assignments.all %}
+
+                            {% if assignment.is_active and assignment.is_primary %}
+
+                                {{ assignment.department.name }}
+
+                                <br>
+
+                                <small>
+                                    {{ assignment.get_role_display }}
+                                </small>
+
+                            {% endif %}
+
+                        {% empty %}
+
+                            -
+
+                        {% endfor %}
+
+                    </td>
+
+
+                    <td>
+
+                        {% if user.is_active %}
+
+                            <span class="eam-status">
+                                فعال
+                            </span>
+
+                        {% else %}
+
+                            <span class="eam-status">
+                                غیرفعال
+                            </span>
+
+                        {% endif %}
+
+                    </td>
+
+
+                    <td>
+
+                        <a
+                            href="{% url 'identity:user_edit' user.pk %}"
+                            class="eam-button eam-button-secondary"
+                        >
+                            ویرایش
+                        </a>
+
+                    </td>
+
+                </tr>
+
+                {% empty %}
+
+                <tr>
+
+                    <td colspan="8">
+                        کاربری برای نمایش وجود ندارد.
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{% endblock %}

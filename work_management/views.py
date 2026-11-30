@@ -3,8 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET, require_http_methods
-
+from django.views.decorators.http import require_http_methods,require_GET, require_POST
 from assets.models import Equipment, FunctionalLocation
 from identity.models import UserSiteAccess
 from organization.models import Site
@@ -29,8 +28,12 @@ from django.db import transaction
 
 from work_orders.services import (
     create_work_order,
+    convert_work_request_to_work_order,
     WorkOrderResponsibilityService,
 )
+from django.core.paginator import Paginator
+from django.utils.dateparse import parse_date
+from work_requests.services import change_work_request_status
 # =========================================================
 # Access Control Helpers
 # =========================================================
@@ -95,6 +98,130 @@ def user_can_access_site(user, site_id):
         pk=site_id
     ).exists()
 
+@login_required
+@require_POST
+def work_request_review(request, pk, action):
+    work_request = get_accessible_work_request_or_404(
+        request.user,
+        pk,
+    )
+
+    # تعیین مجوز متناسب با عملیات
+    if action == "reject":
+        require_model_permission(
+            request.user,
+            "work_requests.reject_workrequest",
+        )
+    elif action in ("start", "approve", "return"):
+        require_model_permission(
+            request.user,
+            "work_requests.review_workrequest",
+        )
+    else:
+        raise Http404
+
+    # تعیین وضعیت مقصد
+    if action == "start":
+        new_status = WorkRequest.Status.UNDER_REVIEW
+
+    elif action == "approve":
+        new_status = WorkRequest.Status.APPROVED
+
+    elif action == "return":
+        new_status = WorkRequest.Status.RETURNED
+
+    else:
+        new_status = WorkRequest.Status.REJECTED
+
+    comment = request.POST.get("comment", "").strip()
+
+    # برای برگشت یا رد، توضیح الزامی است.
+    if action in ("return", "reject") and not comment:
+        messages.error(
+            request,
+            "برای برگشت یا رد درخواست، ثبت توضیح الزامی است.",
+        )
+        return redirect(
+            "work_management:work_request_detail",
+            pk=work_request.pk,
+        )
+
+    try:
+        change_work_request_status(
+            request_id=work_request.pk,
+            new_status=new_status,
+            actor=request.user,
+            comment=comment,
+        )
+
+    except ValidationError as exc:
+        error_message = (
+            "; ".join(exc.messages)
+            if hasattr(exc, "messages")
+            else str(exc)
+        )
+        messages.error(request, error_message)
+
+    else:
+        success_messages = {
+            "start": "بررسی درخواست کار آغاز شد.",
+            "approve": "درخواست کار با موفقیت تأیید شد.",
+            "return": "درخواست کار برای اصلاح برگشت داده شد.",
+            "reject": "درخواست کار رد شد و دلیل آن ثبت گردید.",
+        }
+
+        messages.success(request, success_messages[action])
+
+    return redirect(
+        "work_management:work_request_detail",
+        pk=work_request.pk,
+    )
+
+
+
+@login_required
+@require_POST
+def work_request_convert(request, pk):
+    require_model_permission(
+        request.user,
+        "work_requests.convert_workrequest",
+    )
+
+    work_request = get_accessible_work_request_or_404(
+        request.user,
+        pk,
+    )
+
+    try:
+        work_order = convert_work_request_to_work_order(
+            request_id=work_request.pk,
+            actor=request.user,
+        )
+
+    except ValidationError as exc:
+        error_message = (
+            "; ".join(exc.messages)
+            if hasattr(exc, "messages")
+            else str(exc)
+        )
+
+        messages.error(request, error_message)
+
+        return redirect(
+            "work_management:work_request_detail",
+            pk=work_request.pk,
+        )
+
+    messages.success(
+        request,
+        f"درخواست کار با موفقیت به دستورکار "
+        f"{work_order.work_order_number} تبدیل شد.",
+    )
+
+    return redirect(
+        "work_management:work_order_detail",
+        pk=work_order.pk,
+    )
 
 def get_accessible_work_request_or_404(user, pk):
     try:
@@ -142,16 +269,190 @@ def health_check(request):
 @login_required
 @require_GET
 def work_request_list(request):
-    work_requests = WorkRequestSelector.pending(
-        sites=get_user_accessible_sites(request.user)
+    # -------------------------------------------------
+    # 1. محدوده دسترسی کاربر
+    # -------------------------------------------------
+    sites = get_user_accessible_sites(request.user)
+
+    # تمام درخواست‌های قابل مشاهده کاربر
+    base_queryset = WorkRequestSelector.all(sites=sites)
+
+    # -------------------------------------------------
+    # 2. آمار درخواست‌ها بر اساس وضعیت
+    # -------------------------------------------------
+    from django.db.models import Count
+
+    status_counts = {
+        status: 0
+        for status, label in WorkRequest.Status.choices
+    }
+
+    counts = (
+        base_queryset
+        .values("status")
+        .annotate(total=Count("id"))
     )
+
+    for item in counts:
+        status_counts[item["status"]] = item["total"]
+
+    total_count = sum(status_counts.values())
+
+    # -------------------------------------------------
+    # 3. دریافت فیلترها
+    # -------------------------------------------------
+    search_query = request.GET.get("q", "").strip()
+    selected_status = request.GET.get("status", "").strip()
+    selected_priority = request.GET.get("priority", "").strip()
+    selected_request_type = request.GET.get("request_type", "").strip()
+    selected_site = request.GET.get("site", "").strip()
+    date_from_value = request.GET.get("date_from", "").strip()
+    date_to_value = request.GET.get("date_to", "").strip()
+
+    # -------------------------------------------------
+    # 4. اعمال فیلترها
+    # -------------------------------------------------
+    work_requests = base_queryset
+
+    if search_query:
+        work_requests = work_requests.filter(
+            Q(request_number__icontains=search_query)
+            | Q(title__icontains=search_query)
+            | Q(description__icontains=search_query)
+        )
+
+    valid_statuses = {
+        value for value, label in WorkRequest.Status.choices
+    }
+
+    if selected_status in valid_statuses:
+        work_requests = work_requests.filter(
+            status=selected_status
+        )
+    else:
+        selected_status = ""
+
+    valid_priorities = {
+        value for value, label in WorkRequest.Priority.choices
+    }
+
+    if selected_priority in valid_priorities:
+        work_requests = work_requests.filter(
+            priority=selected_priority
+        )
+    else:
+        selected_priority = ""
+
+    valid_request_types = {
+        value for value, label in WorkRequest.RequestType.choices
+    }
+
+    if selected_request_type in valid_request_types:
+        work_requests = work_requests.filter(
+            request_type=selected_request_type
+        )
+    else:
+        selected_request_type = ""
+
+    # فقط سایت‌هایی که کاربر اجازه دسترسی به آن‌ها را دارد
+    if selected_site and sites.filter(pk=selected_site).exists():
+        work_requests = work_requests.filter(
+            site_id=selected_site
+        )
+    else:
+        selected_site = ""
+
+    # -------------------------------------------------
+    # 5. فیلتر تاریخ
+    # -------------------------------------------------
+    date_from = parse_date(date_from_value)
+    date_to = parse_date(date_to_value)
+
+    if date_from:
+        work_requests = work_requests.filter(
+            requested_at__date__gte=date_from
+        )
+    else:
+        date_from_value = ""
+
+    if date_to:
+        work_requests = work_requests.filter(
+            requested_at__date__lte=date_to
+        )
+    else:
+        date_to_value = ""
+
+    # -------------------------------------------------
+    # 6. مرتب‌سازی
+    # -------------------------------------------------
+    allowed_sort_options = {
+        "-requested_at": "-requested_at",
+        "requested_at": "requested_at",
+        "request_number": "request_number",
+        "-request_number": "-request_number",
+        "title": "title",
+        "-title": "-title",
+    }
+
+    selected_sort = request.GET.get(
+        "sort",
+        "-requested_at",
+    )
+
+    if selected_sort not in allowed_sort_options:
+        selected_sort = "-requested_at"
+
+    work_requests = work_requests.order_by(
+        allowed_sort_options[selected_sort]
+    )
+
+    # -------------------------------------------------
+    # 7. صفحه‌بندی
+    # -------------------------------------------------
+    paginator = Paginator(work_requests, 20)
+
+    page_number = request.GET.get("page", 1)
+    page_obj = paginator.get_page(page_number)
+
+    # حفظ فیلترها هنگام جابه‌جایی بین صفحات
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+    query_string = query_params.urlencode()
+
+    # -------------------------------------------------
+    # 8. اطلاعات موردنیاز قالب
+    # -------------------------------------------------
+    context = {
+        "work_requests": page_obj.object_list,
+        "page_obj": page_obj,
+        "paginator": paginator,
+        "query_string": query_string,
+
+        "total_count": total_count,
+        "status_counts": status_counts,
+
+        "status_choices": WorkRequest.Status.choices,
+        "priority_choices": WorkRequest.Priority.choices,
+        "request_type_choices": WorkRequest.RequestType.choices,
+
+        "sites": sites,
+
+        "filters": {
+            "q": search_query,
+            "status": selected_status,
+            "priority": selected_priority,
+            "request_type": selected_request_type,
+            "site": selected_site,
+            "date_from": date_from_value,
+            "date_to": date_to_value,
+            "sort": selected_sort,
+        },
+    }
 
     return render(
         request,
         "work_management/work_request_list.html",
-        {
-            "work_requests": work_requests,
-        },
+        context,
     )
 
 
@@ -163,11 +464,18 @@ def work_request_detail(request, pk):
         pk,
     )
 
+    status_history = (
+        work_request.status_history
+        .select_related("changed_by")
+        .order_by("created_at")
+    )
+
     return render(
         request,
         "work_management/work_request_detail.html",
         {
             "work_request": work_request,
+            "status_history": status_history,
         },
     )
 

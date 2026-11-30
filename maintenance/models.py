@@ -7,7 +7,7 @@ from django.db import models
 
 from work_orders.models import WorkOrder
 from taxonomy.models import TaxonomyCode
-
+from django.utils import timezone
 
 class WorkOrderTask(models.Model):
 
@@ -587,7 +587,71 @@ class WorkOrderTaskExecutionReport(models.Model):
         max_length=50,
         unique=True,
     )
+    class Status(models.TextChoices):
+        SUBMITTED = "SUBMITTED", "ارسال‌شده"
+        SUPERVISOR_RETURNED = "SUPERVISOR_RETURNED", "برگشت از سرپرست"
+        SUPERVISOR_APPROVED = "SUPERVISOR_APPROVED", "تأیید سرپرست"
+        FINAL_RETURNED = "FINAL_RETURNED", "برگشت از تأییدکننده نهایی"
+        FINAL_APPROVED = "FINAL_APPROVED", "تأیید نهایی"
 
+    submission_round = models.PositiveIntegerField(
+        default=1,
+        verbose_name="دور ارسال",
+    )
+
+    status = models.CharField(
+        max_length=30,
+        choices=Status.choices,
+        default=Status.SUBMITTED,
+        verbose_name="وضعیت گزارش",
+    )
+
+    submitted_at = models.DateTimeField(
+        default=timezone.now,
+        verbose_name="زمان ارسال",
+    )
+
+    supervisor_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_task_execution_reports_as_supervisor",
+        verbose_name="بررسی‌کننده سرپرست",
+    )
+
+    supervisor_reviewed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="زمان بررسی سرپرست",
+    )
+
+    supervisor_comment = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="نظر سرپرست",
+    )
+
+    final_reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="reviewed_task_execution_reports_as_final_approver",
+        verbose_name="بررسی‌کننده نهایی",
+    )
+
+    final_reviewed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="زمان بررسی نهایی",
+    )
+
+    final_comment = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="نظر تأییدکننده نهایی",
+    )
     reported_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -677,6 +741,20 @@ class WorkOrderTaskExecutionReport(models.Model):
             models.Index(
                 fields=["task", "created_at"],
                 name="ix_exec_report_task_created",
+            ),
+        ]
+        permissions = [
+            (
+                "review_task_execution_report",
+                "بررسی گزارش اجرای فعالیت",
+            ),
+            (
+                "approve_task_execution_report",
+                "تأیید گزارش اجرای فعالیت توسط سرپرست",
+            ),
+            (
+                "final_approve_task_execution_report",
+                "تأیید نهایی گزارش اجرای فعالیت",
             ),
         ]
 

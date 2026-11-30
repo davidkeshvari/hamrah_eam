@@ -2,19 +2,41 @@
 from django.test import TestCase
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
-from .models import WorkOrder, WorkOrderStatusHistory
-from organization.models import Organization, Site
-from work_requests.models import WorkRequest, WorkRequestStatusHistory
-from .services import change_work_order_status, create_work_order
+from django.contrib.auth.models import Permission
+
+from organization.models import Organization, Site, Department
+from identity.models import UserSiteAccess, UserDepartmentAssignment
+
+from assets.models import (
+    Equipment,
+    EquipmentClass,
+    EquipmentType,
+    FunctionalLocation,
+)
+
+from work_requests.models import (
+    WorkRequest,
+    WorkRequestStatusHistory,
+)
+
 from work_requests.services import (
     create_work_request,
     change_work_request_status,
 )
-from .services import create_work_order
-from .models import WorkOrder
-from .services import convert_work_request_to_work_order
-from assets.models import Equipment, EquipmentClass, EquipmentType, FunctionalLocation
+
+from .models import (
+    WorkOrder,
+    WorkOrderStatusHistory,
+)
+
+from .services import (
+    change_work_order_status,
+    create_work_order,
+    convert_work_request_to_work_order,
+)
+
 from work_management.services import WorkOrderService
+
 User = get_user_model()
 
 
@@ -72,14 +94,123 @@ class WorkOrderConversionTests(TestCase):
             name="Pump P-102",
         )
 
-        cls.user = User.objects.create_user(
-            username="wo_test_user",
+                # -------------------------------------------------
+        # Departments
+        # -------------------------------------------------
+        cls.production_department = Department.objects.create(
+            site=cls.site,
+            code="PROD",
+            name="Production",
+            name_en="Production",
+        )
+
+        cls.maintenance_department = Department.objects.create(
+            site=cls.site,
+            code="MAINT",
+            name="Maintenance",
+            name_en="Maintenance",
+        )
+
+        # -------------------------------------------------
+        # Production Supervisor
+        # -------------------------------------------------
+        cls.production_supervisor = User.objects.create_user(
+            username="wo_production_supervisor",
             password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.production_supervisor,
+            site=cls.site,
+            is_active=True,
+        )
+
+        UserDepartmentAssignment.objects.create(
+            user=cls.production_supervisor,
+            department=cls.production_department,
+            role=UserDepartmentAssignment.Role.SUPERVISOR,
+            is_primary=True,
+            is_active=True,
+        )
+
+        # -------------------------------------------------
+        # Production Superintendent
+        # -------------------------------------------------
+        cls.production_superintendent = User.objects.create_user(
+            username="wo_production_superintendent",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.production_superintendent,
+            site=cls.site,
+            is_active=True,
+        )
+
+        UserDepartmentAssignment.objects.create(
+            user=cls.production_superintendent,
+            department=cls.production_department,
+            role=UserDepartmentAssignment.Role.MANAGER,
+            is_primary=True,
+            is_active=True,
+        )
+
+        # -------------------------------------------------
+        # Maintenance Method Planning
+        # -------------------------------------------------
+        cls.user = User.objects.create_user(
+            username="wo_maintenance_method_planning",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.user,
+            site=cls.site,
+            is_active=True,
+        )
+
+        UserDepartmentAssignment.objects.create(
+            user=cls.user,
+            department=cls.maintenance_department,
+            role=UserDepartmentAssignment.Role.ENGINEER,
+            is_primary=True,
+            is_active=True,
+        )
+
+        # -------------------------------------------------
+        # Permissions
+        # -------------------------------------------------
+        work_request_permissions = Permission.objects.filter(
+            content_type__app_label="work_requests",
+            content_type__model="workrequest",
+            codename__in=[
+                "review_workrequest",
+                "approve_workrequest",
+                "convert_workrequest",
+            ],
+        )
+
+        cls.production_supervisor.user_permissions.add(
+            work_request_permissions.get(
+                codename="review_workrequest"
+            )
+        )
+
+        cls.production_superintendent.user_permissions.add(
+            work_request_permissions.get(
+                codename="approve_workrequest"
+            )
+        )
+
+        cls.user.user_permissions.add(
+            work_request_permissions.get(
+                codename="convert_workrequest"
+            )
         )
 
     def setUp(self):
         self.work_request = create_work_request(
-            requested_by=self.user,
+            requested_by=self.production_supervisor,
             site=self.site,
             title="Test pump repair",
             description="Abnormal vibration in centrifugal pump.",
@@ -132,14 +263,14 @@ class WorkOrderConversionTests(TestCase):
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.UNDER_REVIEW,
-            actor=self.user,
+            actor=self.production_supervisor,
             comment="Review started.",
         )
 
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.APPROVED,
-            actor=self.user,
+            actor=self.production_superintendent,
             comment="Request approved.",
         )
 
@@ -279,10 +410,108 @@ class WorkOrderLifecycleTests(TestCase):
             username="wo_lifecycle_test_user",
             password="test-password-123",
         )
+        cls.production_department = Department.objects.create(
+            site=cls.site,
+            code="PROD",
+            name="Production",
+            name_en="Production",
+        )
+
+        cls.maintenance_department = Department.objects.create(
+            site=cls.site,
+            code="MAINT",
+            name="Maintenance",
+            name_en="Maintenance",
+        )
+
+        cls.production_supervisor = User.objects.create_user(
+            username="wo_life_production_supervisor",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.production_supervisor,
+            site=cls.site,
+            is_active=True,
+        )
+
+        UserDepartmentAssignment.objects.create(
+            user=cls.production_supervisor,
+            department=cls.production_department,
+            role=UserDepartmentAssignment.Role.SUPERVISOR,
+            is_primary=True,
+            is_active=True,
+        )
+
+        cls.production_superintendent = User.objects.create_user(
+            username="wo_life_production_superintendent",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.production_superintendent,
+            site=cls.site,
+            is_active=True,
+        )
+
+        UserDepartmentAssignment.objects.create(
+            user=cls.production_superintendent,
+            department=cls.production_department,
+            role=UserDepartmentAssignment.Role.MANAGER,
+            is_primary=True,
+            is_active=True,
+        )
+
+        cls.user = User.objects.create_user(
+            username="wo_life_maintenance_method_planning",
+            password="test-password-123",
+        )
+
+        UserSiteAccess.objects.create(
+            user=cls.user,
+            site=cls.site,
+            is_active=True,
+        )
+
+        UserDepartmentAssignment.objects.create(
+            user=cls.user,
+            department=cls.maintenance_department,
+            role=UserDepartmentAssignment.Role.ENGINEER,
+            is_primary=True,
+            is_active=True,
+        )
+
+        work_request_permissions = Permission.objects.filter(
+            content_type__app_label="work_requests",
+            content_type__model="workrequest",
+            codename__in=[
+                "review_workrequest",
+                "approve_workrequest",
+                "convert_workrequest",
+            ],
+        )
+
+        cls.production_supervisor.user_permissions.add(
+            work_request_permissions.get(
+                codename="review_workrequest"
+            )
+        )
+
+        cls.production_superintendent.user_permissions.add(
+            work_request_permissions.get(
+                codename="approve_workrequest"
+            )
+        )
+
+        cls.user.user_permissions.add(
+            work_request_permissions.get(
+                codename="convert_workrequest"
+            )
+        )
 
     def setUp(self):
         self.work_request = create_work_request(
-            requested_by=self.user,
+            requested_by=self.production_supervisor,
             site=self.site,
             title="Lifecycle test pump repair",
             description="Testing work order lifecycle.",
@@ -301,14 +530,14 @@ class WorkOrderLifecycleTests(TestCase):
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.UNDER_REVIEW,
-            actor=self.user,
+            actor=self.production_supervisor,
             comment="Review started.",
         )
 
         change_work_request_status(
             request_id=self.work_request.id,
             new_status=WorkRequest.Status.APPROVED,
-            actor=self.user,
+            actor=self.production_superintendent,
             comment="Request approved.",
         )
 

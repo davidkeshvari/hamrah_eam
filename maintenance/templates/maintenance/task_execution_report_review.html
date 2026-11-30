@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <title>بررسی گزارش اجرای فعالیت</title>
+</head>
+
+<body>
+
+<h1>بررسی گزارش اجرای فعالیت</h1>
+
+{% if messages %}
+    {% for message in messages %}
+        <p>{{ message }}</p>
+    {% endfor %}
+{% endif %}
+
+<p>
+    <strong>شماره گزارش:</strong>
+    {{ report.report_number }}
+</p>
+
+<p>
+    <strong>دستورکار:</strong>
+    {{ report.task.work_order.work_order_number }}
+</p>
+
+<p>
+    <strong>فعالیت:</strong>
+    {{ report.task.title }}
+</p>
+
+<p>
+    <strong>سایت:</strong>
+    {{ report.task.work_order.site.name }}
+</p>
+
+<p>
+    <strong>ثبت‌کننده:</strong>
+    {{ report.reported_by.username }}
+</p>
+
+<p>
+    <strong>تاریخ ارسال:</strong>
+    {{ report.submitted_at|date:"Y/m/d H:i" }}
+</p>
+
+<hr>
+
+<h2>شرح کار انجام‌شده</h2>
+
+<p>{{ report.work_performed|linebreaksbr }}</p>
+
+<h2>یافته‌ها</h2>
+
+<p>{{ report.findings|default:"-"|linebreaksbr }}</p>
+
+<h2>وضعیت تجهیز پس از اجرا</h2>
+
+<p>
+    {{ report.equipment_condition_after|default:"-" }}
+</p>
+
+<hr>
+
+{% if stage == "supervisor" %}
+
+    <h2>بررسی سرپرست نگهداری</h2>
+
+{% else %}
+
+    <h2>تأیید نهایی گزارش</h2>
+
+    <h3>نظر سرپرست</h3>
+    <p>{{ report.supervisor_comment|default:"-" }}</p>
+
+{% endif %}
+
+<form method="post">
+
+    {% csrf_token %}
+
+    <label for="comment">
+        نظر بررسی‌کننده:
+    </label>
+
+    <br>
+
+    <textarea
+        name="comment"
+        id="comment"
+        rows="5"
+        style="width: 100%;"
+    ></textarea>
+
+    <br><br>
+
+    <button
+        type="submit"
+        name="action"
+        value="approve"
+    >
+        تأیید گزارش
+    </button>
+
+    <button
+        type="submit"
+        name="action"
+        value="return"
+    >
+        برگشت برای اصلاح
+    </button>
+
+</form>
+
+</body>
+</html>
